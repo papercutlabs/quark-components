@@ -1,0 +1,36 @@
+{
+  "name": "@pcl/quark-check",
+  "version": "0.2.0",
+  "license": "Apache-2.0",
+  "description": "Rendered-screen checker with explicit configuration, rule severities, written exceptions and JSON reports.",
+  "type": "module",
+  "bin": {
+    "quark-check": "./bin/quark-check.mjs"
+  },
+  "exports": {
+    ".": "./src/index.mjs",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "bin",
+    "src",
+    "README.md",
+    "LICENSE",
+    "NOTICE"
+  ],
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  },
+  "dependencies": {
+    "axe-core": "4.14.1",
+    "playwright-core": "1.64.0"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/papercutlabs/quark-components.git",
+    "directory": "packages/check"
+  }
+}

@@ -1,0 +1,81 @@
+{
+  "app": {
+    "storybook": {
+      "dir": "storybook-static"
+    }
+  },
+  "widths": [
+    390,
+    1440
+  ],
+  "readyTimeoutMs": 8000,
+  "exceptions": [
+    {
+      "screen": "components-logincodepanel--phone-390",
+      "rule": "page-width",
+      "width": 390,
+      "reason": "The story draws a fixed 390px phone frame inside Storybook's own padding, so the frame, not the panel, runs past a 390px window.",
+      "approvedBy": "Quark component maintainers"
+    },
+    {
+      "screen": "components-codeinput--*",
+      "rule": "spacing-scale",
+      "match": "above p \"Value:",
+      "reason": "Story scaffolding: the 'Value:' readout under the control is a plain <p> with the browser's 1em margin; it is not part of the component.",
+      "approvedBy": "Quark component maintainers"
+    },
+    {
+      "screen": "components-phoneinput--*",
+      "rule": "spacing-scale",
+      "match": "above p \"Stored value:",
+      "reason": "Story scaffolding: the 'Stored value:' readout under the control is a plain <p> with the browser's 1em margin; it is not part of the component.",
+      "approvedBy": "Quark component maintainers"
+    },
+    {
+      "screen": "available-navigation--breadcrumb-and-pagination",
+      "rule": "text-fit",
+      "width": 390,
+      "match": "ant-pagination-total-text",
+      "reason": "Ant's own Pagination, shown as Ant draws it in the gallery of available components: at 390 its total text wraps to two lines inside Ant's fixed-height pager item and spills below it. The fault is in Ant's component, not in Quark's; an app showing a total on a phone gives the pager room or drops showTotal there.",
+      "approvedBy": "Quark component maintainers"
+    }
+  ],
+  "screens": [
+    {
+      "name": "available-forms--filled-dark",
+      "path": "/iframe.html?id=available-forms--filled&viewMode=story&globals=tokens:dark",
+      "actions": [
+        {
+          "waitFor": {
+            "css": "#storybook-root > *"
+          },
+          "state": "attached"
+        }
+      ]
+    },
+    {
+      "name": "available-forms--errors-dark",
+      "path": "/iframe.html?id=available-forms--errors&viewMode=story&globals=tokens:dark",
+      "actions": [
+        {
+          "waitFor": {
+            "css": "#storybook-root > *"
+          },
+          "state": "attached"
+        }
+      ]
+    },
+    {
+      "name": "available-forms--disabled-and-saving-dark",
+      "path": "/iframe.html?id=available-forms--disabled-and-saving&viewMode=story&globals=tokens:dark",
+      "actions": [
+        {
+          "waitFor": {
+            "css": "#storybook-root > *"
+          },
+          "state": "attached"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,78 @@
+{
+  "$description": "Token values for this theme.",
+  "base": {
+    "type": {
+      "family": {
+        "body": "Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif",
+        "mono": "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace"
+      },
+      "size": {
+        "caption": 12,
+        "body": 14,
+        "lead": 16,
+        "headline": 20,
+        "display": 24
+      },
+      "weight": {
+        "regular": 400,
+        "strong": 600
+      }
+    },
+    "space": {
+      "1": 4,
+      "2": 8,
+      "3": 12,
+      "4": 16,
+      "5": 24,
+      "6": 32
+    },
+    "radius": {
+      "control": 6,
+      "sheet": 8
+    },
+    "layout": {
+      "tapTarget": 48,
+      "columnWidth": 480
+    },
+    "neutral": {
+      "ink": "#1A1A1A",
+      "muted": "#56636F",
+      "line": "#D6DEE6",
+      "surface": "#FFFFFF",
+      "ground": "#F3F5F8"
+    },
+    "sidebar": {
+      "bg": "#16232F",
+      "ink": "#D3DEE8",
+      "activeBg": "#2A4560",
+      "activeInk": "#FFFFFF"
+    },
+    "status": {
+      "warning": {
+        "fg": "#C2410C",
+        "bg": "#FAF0EC"
+      },
+      "danger": {
+        "fill": "#C42B2B",
+        "onFill": "#FFFFFF",
+        "fg": "#A31F1F",
+        "bg": "#FDECEC"
+      },
+      "success": {
+        "fg": "#1F6B47",
+        "bg": "#E9F0ED"
+      }
+    }
+  },
+  "brand": {
+    "primary": {
+      "value": "#3F78A4",
+      "on": "#FFFFFF",
+      "use": "PcL steel: primary buttons, selected states and the focus ring. White text on it 4.74:1."
+    },
+    "link": {
+      "value": "#35668C",
+      "use": "Steel deep: links and link-style actions, 5.60:1 on the page ground."
+    }
+  }
+}

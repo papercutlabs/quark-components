@@ -1,0 +1,75 @@
+{
+  "$description": "Token values for this theme.",
+  "product": {
+    "name": "Example Night"
+  },
+  "base": {
+    "type": {
+      "family": {
+        "body": "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif",
+        "mono": "ui-monospace, Menlo, monospace"
+      },
+      "size": {
+        "caption": 12,
+        "body": 14,
+        "lead": 16,
+        "headline": 20,
+        "display": 24
+      },
+      "weight": {
+        "regular": 400,
+        "strong": 600
+      }
+    },
+    "space": {
+      "1": 4,
+      "2": 8,
+      "3": 12,
+      "4": 16,
+      "5": 24,
+      "6": 32
+    },
+    "radius": {
+      "control": 6,
+      "sheet": 8
+    },
+    "neutral": {
+      "ink": "#E6ECEF",
+      "muted": "#9DAAB1",
+      "line": "#34434A",
+      "surface": "#1B2428",
+      "ground": "#11171A"
+    },
+    "status": {
+      "warning": {
+        "fg": "#E8B84E",
+        "bg": "#2E2614"
+      },
+      "danger": {
+        "fill": "#E5736C",
+        "onFill": "#11171A"
+      },
+      "success": {
+        "fg": "#62C48E",
+        "bg": "#14261C"
+      }
+    }
+  },
+  "brand": {
+    "primary": {
+      "value": "#3FAEA3",
+      "on": "#11171A",
+      "use": "Primary buttons and links; dark text on it."
+    }
+  },
+  "states": {
+    "open": {
+      "band": "#3FAEA3",
+      "onBand": "#11171A"
+    },
+    "closed": {
+      "band": "#9DAAB1",
+      "onBand": "#11171A"
+    }
+  }
+}

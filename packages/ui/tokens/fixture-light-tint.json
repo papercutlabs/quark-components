@@ -1,0 +1,60 @@
+{
+  "$description": "Token values for this theme.",
+  "product": {
+    "name": "Light fixture"
+  },
+  "base": {
+    "type": {
+      "family": {
+        "body": "ui-sans-serif, system-ui, sans-serif",
+        "mono": "ui-monospace, Menlo, Consolas, monospace"
+      },
+      "size": {
+        "caption": 12,
+        "body": 16,
+        "lead": 18,
+        "headline": 22,
+        "display": 28
+      },
+      "weight": {
+        "regular": 400,
+        "strong": 600
+      }
+    },
+    "space": {
+      "1": 4,
+      "2": 8,
+      "3": 12,
+      "4": 16,
+      "5": 24,
+      "6": 32
+    },
+    "radius": {
+      "control": 6,
+      "sheet": 8
+    },
+    "neutral": {
+      "ink": "#22262E",
+      "muted": "#5F6670",
+      "line": "#D8DCE2",
+      "surface": "#FFFFFF",
+      "ground": "#F6F7F9"
+    },
+    "status": {
+      "warning": {
+        "fg": "#7A4D00",
+        "bg": "#FFF4D1"
+      },
+      "danger": {
+        "fill": "#C42B2B",
+        "onFill": "#FFFFFF"
+      }
+    }
+  },
+  "brand": {
+    "primary": {
+      "value": "#2F6FA8",
+      "on": "#FFFFFF"
+    }
+  }
+}

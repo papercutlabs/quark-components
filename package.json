@@ -1,0 +1,23 @@
+{
+  "name": "quark-workspace",
+  "private": true,
+  "version": "0.0.0",
+  "packageManager": "pnpm@10.30.1",
+  "scripts": {
+    "build": "pnpm --filter @pcl/quark-ui build && pnpm --filter @pcl/quark-web build",
+    "typecheck": "pnpm --filter @pcl/quark-ui --filter @pcl/quark-web typecheck",
+    "test:checker": "pnpm --filter @pcl/quark-check test",
+    "storybook:build": "pnpm --filter @pcl/quark-ui storybook:build",
+    "pack:packages": "pnpm --filter @pcl/quark-ui --filter @pcl/quark-web --filter @pcl/quark-check exec pnpm pack --pack-destination ../../artifacts"
+  },
+  "devDependencies": {
+    "@ant-design/icons": "6.3.4",
+    "@types/node": "22.19.0",
+    "typescript": "5.9.3",
+    "vitest": "5.0.2"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/papercutlabs/quark-components.git"
+  }
+}

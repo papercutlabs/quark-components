@@ -1,0 +1,75 @@
+{
+  "$description": "Token values for this theme.",
+  "product": {
+    "name": "Example Harbour"
+  },
+  "base": {
+    "type": {
+      "family": {
+        "body": "Georgia, 'Times New Roman', serif",
+        "mono": "ui-monospace, Menlo, monospace"
+      },
+      "size": {
+        "caption": 12,
+        "body": 15,
+        "lead": 17,
+        "headline": 21,
+        "display": 26
+      },
+      "weight": {
+        "regular": 400,
+        "strong": 600
+      }
+    },
+    "space": {
+      "1": 4,
+      "2": 8,
+      "3": 12,
+      "4": 16,
+      "5": 24,
+      "6": 32
+    },
+    "radius": {
+      "control": 10,
+      "sheet": 14
+    },
+    "neutral": {
+      "ink": "#1B2A2F",
+      "muted": "#4E5D63",
+      "line": "#C9D4D3",
+      "surface": "#FFFFFF",
+      "ground": "#EEF3F2"
+    },
+    "status": {
+      "warning": {
+        "fg": "#7A4D00",
+        "bg": "#FFF4D1"
+      },
+      "danger": {
+        "fill": "#B3261E",
+        "onFill": "#FFFFFF"
+      },
+      "success": {
+        "fg": "#2C6B4F",
+        "bg": "#E2F1EA"
+      }
+    }
+  },
+  "brand": {
+    "primary": {
+      "value": "#2C6B4F",
+      "on": "#FFFFFF",
+      "use": "Primary buttons and links."
+    }
+  },
+  "states": {
+    "open": {
+      "band": "#2C6B4F",
+      "onBand": "#FFFFFF"
+    },
+    "closed": {
+      "band": "#4E5D63",
+      "onBand": "#FFFFFF"
+    }
+  }
+}

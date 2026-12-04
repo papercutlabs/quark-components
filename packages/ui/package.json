@@ -1,0 +1,132 @@
+{
+  "name": "@pcl/quark-ui",
+  "version": "0.2.0",
+  "license": "Apache-2.0",
+  "description": "Reusable React components, phone helpers, token themes, message dictionaries and plain CSS controls.",
+  "type": "module",
+  "sideEffects": [
+    "*.css",
+    "**/quark-image.js"
+  ],
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "bin": {
+    "quark-theme": "./dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "tokens/neutral.json",
+    "tokens/pcl.json",
+    "README.md",
+    "LICENSE",
+    "NOTICE"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "default": "./dist/index.js"
+    },
+    "./phone": {
+      "types": "./dist/phone.d.ts",
+      "import": "./dist/phone.js",
+      "default": "./dist/phone.js"
+    },
+    "./tokens": {
+      "types": "./dist/tokens-mod.d.ts",
+      "import": "./dist/tokens-mod.js",
+      "default": "./dist/tokens-mod.js"
+    },
+    "./messages": {
+      "types": "./dist/messages.d.ts",
+      "import": "./dist/messages.js",
+      "default": "./dist/messages.js"
+    },
+    "./zh": {
+      "types": "./dist/zh.d.ts",
+      "import": "./dist/zh.js",
+      "default": "./dist/zh.js"
+    },
+    "./neutral.css": "./dist/generated/neutral.css",
+    "./pcl.css": "./dist/generated/pcl.css",
+    "./quark.css": "./dist/quark.css",
+    "./quark-image.js": "./dist/quark-image.js",
+    "./tokens/neutral.json": "./tokens/neutral.json",
+    "./tokens/pcl.json": "./tokens/pcl.json",
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "build": "rm -rf dist && tsc -p tsconfig.build.json && cp src/generated/neutral.css src/generated/pcl.css dist/generated/ && cp src/quark.css dist/quark.css && cp src/quark-image.js dist/quark-image.js && chmod +x dist/cli.js",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "test:all": "QUARK_TEST_ALL=1 vitest run",
+    "theme:generate": "tsx src/cli.ts tokens/neutral.json --out src/generated --name neutral --types-from ../tokens/types.js && tsx src/cli.ts tokens/pcl.json --out src/generated --name pcl --types-from ../tokens/types.js",
+    "theme:check": "tsx src/cli.ts tokens/neutral.json --out src/generated --name neutral --types-from ../tokens/types.js --check && tsx src/cli.ts tokens/pcl.json --out src/generated --name pcl --types-from ../tokens/types.js --check",
+    "storybook": "storybook dev --host 127.0.0.1 -p 6006",
+    "storybook:build": "storybook build -o storybook-static",
+    "flags:generate": "node scripts/gen-flag-loaders.mjs"
+  },
+  "peerDependencies": {
+    "@ant-design/cssinjs": "^2.1.2",
+    "@ant-design/icons": "^6.0.0",
+    "antd": "^6.0.0",
+    "react": ">=18",
+    "react-dom": ">=18"
+  },
+  "peerDependenciesMeta": {
+    "@ant-design/cssinjs": {
+      "optional": true
+    },
+    "@ant-design/icons": {
+      "optional": true
+    },
+    "antd": {
+      "optional": true
+    },
+    "react": {
+      "optional": true
+    },
+    "react-dom": {
+      "optional": true
+    }
+  },
+  "dependencies": {
+    "@ant-design/colors": "8.0.1",
+    "@ant-design/fast-color": "3.0.1",
+    "country-flag-icons": "1.6.20",
+    "libphonenumber-js": "1.13.14"
+  },
+  "devDependencies": {
+    "@ant-design/cssinjs": "2.1.2",
+    "@ant-design/icons": "6.3.4",
+    "@storybook/addon-docs": "10.6.1",
+    "@storybook/react-vite": "10.6.1",
+    "@testing-library/dom": "^10.0.0",
+    "@testing-library/jest-dom": "^6.8.0",
+    "@testing-library/react": "^16.3.0",
+    "@testing-library/user-event": "^14.6.1",
+    "@types/node": "22.19.0",
+    "@types/react": "^19.1.13",
+    "@types/react-dom": "^19.1.9",
+    "@vitejs/plugin-react": "^6.1.2",
+    "antd": "^6.6.5",
+    "jsdom": "^26.1.0",
+    "playwright-core": "1.64.0",
+    "react": "^19.1.1",
+    "react-dom": "^19.1.1",
+    "storybook": "10.6.1",
+    "tsx": "4.23.15",
+    "typescript": "5.9.3",
+    "vite": "^8.3.4",
+    "vitest": "5.0.2"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/papercutlabs/quark-components.git",
+    "directory": "packages/ui"
+  }
+}

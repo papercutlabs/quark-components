@@ -1,0 +1,69 @@
+{
+  "$description": "Token values for this theme.",
+  "base": {
+    "type": {
+      "family": {
+        "body": "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, 'Noto Sans', sans-serif",
+        "mono": "ui-monospace, SFMono-Regular, Menlo, Consolas, monospace"
+      },
+      "size": {
+        "caption": 12,
+        "body": 14,
+        "lead": 16,
+        "headline": 20,
+        "display": 24
+      },
+      "weight": {
+        "regular": 400,
+        "strong": 600
+      }
+    },
+    "space": {
+      "1": 4,
+      "2": 8,
+      "3": 12,
+      "4": 16,
+      "5": 24,
+      "6": 32
+    },
+    "radius": {
+      "control": 6,
+      "sheet": 8
+    },
+    "neutral": {
+      "ink": "#1C2024",
+      "muted": "#5A6169",
+      "line": "#D5D9DE",
+      "surface": "#FFFFFF",
+      "ground": "#F5F6F8"
+    },
+    "status": {
+      "warning": {
+        "fg": "#7A4D00",
+        "bg": "#FFF4D1"
+      },
+      "danger": {
+        "fill": "#C42B2B",
+        "onFill": "#FFFFFF"
+      },
+      "success": {
+        "fg": "#1D7A3E",
+        "bg": "#E3F5E8"
+      }
+    }
+  },
+  "brand": {
+    "primary": {
+      "value": "#6B3FA0",
+      "on": "#FFFFFF"
+    }
+  },
+  "product": {
+    "name": "Info fixture"
+  },
+  "targets": {
+    "antd": {
+      "colorInfo": "#4B5563"
+    }
+  }
+}

@@ -1,0 +1,227 @@
+"use client";
+
+import { StyleProvider } from "@ant-design/cssinjs";
+import { App, ConfigProvider, Grid, theme as antTheme, type ConfigProviderProps, type ThemeConfig } from "antd";
+import { createContext, useContext, useEffect, useMemo, type ReactNode } from "react";
+import { linkButtonStyles } from "./action-link.js";
+import { LanguageContext, useQuarkMessages, type QuarkLanguage } from "./language.js";
+import { mergeMessages, type QuarkMessagesOverride } from "./messages.js";
+import { tokens as neutralTokens } from "./generated/neutral-theme.js";
+import { unlayeredAntSelectors, unlayeredAntWarning } from "./layers.js";
+import { BUSY_CSS, useQuarkStyle } from "./styles.js";
+import { antdTheme, applyCssVars } from "./tokens/build.js";
+import type { Tokens } from "./tokens/types.js";
+
+const TokensContext = createContext<Tokens>(neutralTokens);
+
+/**
+ * At phone width (Ant's xs breakpoint,
+ * under 576px) every field size that would be under 16px becomes 16px: Input, TextArea, Input.OTP
+ * (CodeInput), Password, Search, InputNumber, DatePicker, Mentions, Select (PhoneInput's country
+ * picker), Cascader and TreeSelect. Sizes already 16px or more, and every desktop size, are unchanged.
+ */
+export function phoneFieldTheme(config: ThemeConfig): ThemeConfig {
+  const design = antTheme.getDesignToken(config);
+  const at16 = (size: number) => Math.max(16, size);
+  const input = { inputFontSize: at16(design.fontSize), inputFontSizeLG: at16(design.fontSizeLG), inputFontSizeSM: at16(design.fontSizeSM) };
+  // A Select's height is its text's line height plus padding worked out from the base font's line height;
+  // at 16px the text's own line height (fontHeight) keeps it at the control height, level with an Input.
+  const select = {
+    fontSize: at16(design.fontSize),
+    fontSizeLG: at16(design.fontSizeLG),
+    fontSizeSM: at16(design.fontSizeSM),
+    fontHeight: at16(design.fontSize) * design.lineHeight,
+    fontHeightLG: at16(design.fontSizeLG) * design.lineHeightLG,
+  };
+  const components = config.components ?? {};
+  const merge = <K extends keyof NonNullable<ThemeConfig["components"]>>(key: K, extra: object) => ({ ...(components[key] as object | undefined), ...extra });
+  return {
+    ...config,
+    components: {
+      ...components,
+      Input: merge("Input", input),
+      InputNumber: merge("InputNumber", input),
+      DatePicker: merge("DatePicker", input),
+      Mentions: merge("Mentions", input),
+      Select: merge("Select", select),
+      Cascader: merge("Cascader", select),
+      TreeSelect: merge("TreeSelect", select),
+    },
+  };
+}
+
+/**
+ * The 16px field rule where phoneFieldTheme cannot reach: at phone width a button joined to a field in a
+ * compound control (Space.Compact) takes the field's 16px, so the input and its attached button read as one
+ * control, and the pager's "Go to" page box, which Pagination draws at its own text size, is 16px too.
+ * Returns that stylesheet for the theme, or "" when everything is already 16px or more.
+ */
+export function phoneCompactCss(config: ThemeConfig): string {
+  const design = antTheme.getDesignToken(config);
+  const button = (config.components?.Button ?? {}) as { contentFontSize?: number; contentFontSizeLG?: number; contentFontSizeSM?: number };
+  const middle = button.contentFontSize ?? design.fontSize;
+  const large = button.contentFontSizeLG ?? design.fontSizeLG;
+  const small = button.contentFontSizeSM ?? design.fontSize;
+  const rules = [
+    [".ant-btn.ant-btn-compact-item:not(.ant-btn-sm):not(.ant-btn-lg)", middle],
+    [".ant-btn.ant-btn-sm.ant-btn-compact-item", small],
+    [".ant-btn.ant-btn-lg.ant-btn-compact-item", large],
+  ]
+    .filter(([, size]) => Number(size) < 16)
+    .map(([selector]) => `${selector} { font-size: 16px; }`);
+  // The pager's "Go to" page box (simple pager and quick jumper) is a field drawn by Pagination, at its text size.
+  if (design.fontSize < 16) rules.push(".ant-pagination-simple-pager input, .ant-pagination-options-quick-jumper input { font-size: 16px; }");
+  return rules.length ? `@media (max-width: 575px) {\n  ${rules.join("\n  ")}\n}\n` : "";
+}
+
+/**
+ * A Button with `loading` keeps its look at full strength (Ant draws it at 65%), so a busy primary button stays
+ * primary and its words keep 4.5:1.
+ */
+function withBusyButton(config: ThemeConfig): ThemeConfig {
+  return { ...config, components: { ...config.components, Button: { ...config.components?.Button, opacityLoading: 1 } } };
+}
+
+/**
+ * Form rhythm: the space from a field's last line to the next field's label
+ * is the same whether that last line is the field, its help or error line, or its extra line. Ant breaks it twice: an
+ * extra line has a minimum height (controlHeightSM) taller than its words, so the next label starts lower; and a help
+ * or error line is drawn into the field's bottom margin (Ant cancels the margin with a negative one,
+ * .ant-form-item-margin-offset, and keeps the margin's height as the lines' minimum height, set inline, hence the
+ * !important), so the next label starts higher. Here no line has a minimum height, and the field keeps its whole
+ * margin after its last line, so a form grows by a line when an error appears.
+ */
+export const FORM_HELP_CSS = `.ant-form-item-explain, .ant-form-item-extra { min-height: 0; }\n.ant-form-item-additional { min-height: 0 !important; }\n.ant-form-item-margin-offset { display: none; }\n`;
+
+/**
+ * A sortable table header takes keyboard focus, and Ant draws no ring on it (outline: none; focused, only its text
+ * turns the primary). It gets Quark's focus ring for a target inside a row or table, the clickable row's own
+ * (.qr-row-link:focus-visible::after in styles.ts, .q-row-link in quark.css): 2px of the primary, drawn inside the
+ * cell so the table's edge does not cut it.
+ */
+export const TABLE_SORTER_CSS = `.ant-table-wrapper .ant-table-thead th.ant-table-column-has-sorters:focus-visible { outline: 2px solid var(--q-color-primary); outline-offset: -2px; }\n`;
+
+/**
+ * Quark's default for ConfigProvider's renderEmpty: the plain words for an empty Select, Cascader,
+ * TreeSelect or Mentions list (Ant asks for "Select" or "Cascader" for these), without Ant's "No data"
+ * picture, in the language's words (messages.emptyOptions). Every other component keeps Ant's own empty
+ * state (a table's or list's has its own rule).
+ */
+export const quarkRenderEmpty =
+  (text: string): NonNullable<ConfigProviderProps["renderEmpty"]> =>
+  (componentName) =>
+    componentName === "Select" || componentName === "Cascader" ? text : undefined;
+
+let warnedUnlayered = false;
+
+/** Test only: lets the development warning fire again. */
+export function resetUnlayeredWarningForTests(): void {
+  warnedUnlayered = false;
+}
+
+/** True in a development build. Written as `process.env.NODE_ENV` so bundlers replace it; false without one. */
+function isDevelopment(): boolean {
+  try {
+    return process.env.NODE_ENV !== "production";
+  } catch {
+    return false;
+  }
+}
+
+/** The tokens of the nearest ThemeProvider (the neutral tokens outside one). */
+export function useTokens(): Tokens {
+  return useContext(TokensContext);
+}
+
+// A Button with `loading` draws Quark's ring, the same as quark.css's q-spinner.
+const BUTTON_CONFIG = { styles: linkButtonStyles, loadingIcon: <span className="qr-spinner" aria-hidden="true" /> };
+
+export type ThemeProviderProps = {
+  /** The product's own tokens, in the shape of tokens/neutral.json. Omit for the neutral theme. */
+  tokens?: Tokens;
+  children: ReactNode;
+  /** Element that receives the CSS variables. Default: the document root. */
+  target?: HTMLElement | null;
+  /**
+ * The language of Quark's own words and of Ant's: `en` or `zh` from "@pcl/quark-ui/zh". It sets Quark's messages
+ * and Ant's locale together, so one switch turns both. Default: the language of the ThemeProvider around this one
+ * (its words with its overrides, and its Ant locale), or English when there is none.
+ */
+  language?: QuarkLanguage;
+  /** Any of Quark's words to change, over the language's, such as `{ back: "Jobs" }`. A component's own prop still wins. */
+  messages?: QuarkMessagesOverride;
+  /** Ant Design's locale (from `antd/locale`, e.g. en_GB), passed to its ConfigProvider. Default: the language's (Ant's own en_US for English). */
+  locale?: ConfigProviderProps["locale"];
+  /** What an empty component shows, passed to ConfigProvider. Default: the language's "No options" for an empty Select, Cascader or TreeSelect, and Ant's own elsewhere. */
+  renderEmpty?: ConfigProviderProps["renderEmpty"];
+};
+
+/**
+ * One root provider: Ant Design's ConfigProvider and App, themed from the product's
+ * tokens, plus the same tokens as CSS variables for anything that is not an Ant component.
+ * Ant's styles are written in the cascade layer `antd`, under Quark's layer `quark` (layers.ts), so any
+ * app rule outside a layer wins over both, whatever its weight or load order.
+ */
+export function ThemeProvider({ tokens = neutralTokens, children, target, language, messages, locale, renderEmpty }: ThemeProviderProps) {
+  const outer = useContext(LanguageContext);
+  const base = language ?? outer;
+  const words = useMemo(() => mergeMessages(base.messages, messages), [base, messages]);
+  const antLocale = locale ?? base.antLocale;
+  const resolved = useMemo<QuarkLanguage>(() => ({ messages: words, antLocale }), [words, antLocale]);
+  const empty = useMemo(() => renderEmpty ?? quarkRenderEmpty(words.emptyOptions), [renderEmpty, words.emptyOptions]);
+  const screens = Grid.useBreakpoint();
+  const phone = screens.xs === true;
+  const theme = useMemo(() => {
+    const config = withBusyButton(antdTheme(tokens) as ThemeConfig);
+    return phone ? phoneFieldTheme(config) : config;
+  }, [tokens, phone]);
+  useQuarkStyle("phone-compact", useMemo(() => phoneCompactCss(theme), [theme]));
+  useQuarkStyle("form-help", FORM_HELP_CSS);
+  useQuarkStyle("table-sorter", TABLE_SORTER_CSS);
+  useQuarkStyle("busy", BUSY_CSS);
+  useEffect(() => {
+    // Development only: an Ant ConfigProvider above ThemeProvider writes Ant's icon style outside the layer.
+    // Quark cannot reach a provider above it, so it names the fix (README, "Cascade layers").
+    if (warnedUnlayered || typeof document === "undefined" || !isDevelopment()) return;
+    const selectors = unlayeredAntSelectors(document);
+    if (!selectors.length) return;
+    warnedUnlayered = true;
+    console.warn(unlayeredAntWarning(selectors));
+  }, []);
+  useEffect(() => {
+    const root = target ?? (typeof document === "undefined" ? null : document.documentElement);
+    if (!root) return;
+    applyCssVars(root, tokens);
+  }, [tokens, target]);
+  return (
+    <TokensContext.Provider value={tokens}>
+      <LanguageContext.Provider value={resolved}>
+        <StyleProvider layer>
+          <ConfigProvider theme={theme} locale={antLocale} button={BUTTON_CONFIG} renderEmpty={empty}>
+            <App>{children}</App>
+          </ConfigProvider>
+        </StyleProvider>
+      </LanguageContext.Provider>
+    </TokensContext.Provider>
+  );
+}
+
+export type BrandMarkProps = {
+  /** Defaults to the tokens of the nearest ThemeProvider. */
+  tokens?: Tokens;
+  height?: number;
+};
+
+/** The product's logo and name from its tokens. Renders nothing when the tokens name neither (the neutral theme). */
+export function BrandMark({ tokens, height = 32 }: BrandMarkProps) {
+  const fromProvider = useTokens();
+  const words = useQuarkMessages();
+  const product = (tokens ?? fromProvider).product;
+  if (!product?.logo && !product?.name) return null;
+  return (
+    <span className="qr-brand-mark" style={{ display: "inline-flex", alignItems: "center", gap: 8, fontFamily: "var(--q-font)", fontWeight: "var(--q-weight-strong)" }}>
+      {product.logo ? <img src={product.logo.src} alt={product.logo.alt ?? product.name ?? words.logo} height={height} /> : null}
+      {product.name ? <span>{product.name}</span> : null}
+    </span>
+  );
+}
