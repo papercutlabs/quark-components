@@ -201,7 +201,9 @@ export async function measure(opts) {
       return !!p && words(p.textContent).length > words(el.textContent).length + 3;
     };
     const all = [...boxes.keys()].map((b) => ({ b, r: b.getBoundingClientRect() }));
-    const small = all.filter(({ b, r }) => (r.width < TARGET - 0.01 || r.height < TARGET - 0.01) && !inline(boxes.get(b)));
+    // Ant gives a tab's role to its words and takes the press on the box around them, so that box is the tab's size.
+    const pressed = (b, r) => (b.matches(".ant-tabs-tab-btn") ? b.closest(".ant-tabs-tab")?.getBoundingClientRect() ?? r : r);
+    const small = all.filter(({ b, r }) => (pressed(b, r).width < TARGET - 0.01 || pressed(b, r).height < TARGET - 0.01) && !inline(boxes.get(b)));
     const centre = (r) => [r.left + r.width / 2, r.top + r.height / 2];
     const distToRect = ([x, y], r) => Math.hypot(Math.max(r.left - x, 0, x - r.right), Math.max(r.top - y, 0, y - r.bottom));
     // A target counts as a neighbour only where it can be touched. One a dialog or drawer is drawn over (a list's row
