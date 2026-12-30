@@ -1,6 +1,6 @@
 {
   "name": "@pcl/quark-ui",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "license": "Apache-2.0",
   "description": "Reusable React components, phone helpers, token themes, message dictionaries and plain CSS controls.",
   "type": "module",
@@ -27,6 +27,11 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js",
       "default": "./dist/index.js"
+    },
+    "./chat": {
+      "types": "./dist/chat.d.ts",
+      "import": "./dist/chat.js",
+      "default": "./dist/chat.js"
     },
     "./phone": {
       "types": "./dist/phone.d.ts",
@@ -70,15 +75,21 @@
   "peerDependencies": {
     "@ant-design/cssinjs": "^2.1.2",
     "@ant-design/icons": "^6.0.0",
+    "@ant-design/x": "^2.10.0",
     "antd": "^6.0.0",
     "react": ">=18",
-    "react-dom": ">=18"
+    "react-dom": ">=18",
+    "react-markdown": "^10.1.0",
+    "remark-gfm": "^4.0.1"
   },
   "peerDependenciesMeta": {
     "@ant-design/cssinjs": {
       "optional": true
     },
     "@ant-design/icons": {
+      "optional": true
+    },
+    "@ant-design/x": {
       "optional": true
     },
     "antd": {
@@ -88,6 +99,12 @@
       "optional": true
     },
     "react-dom": {
+      "optional": true
+    },
+    "react-markdown": {
+      "optional": true
+    },
+    "remark-gfm": {
       "optional": true
     }
   },
@@ -100,6 +117,7 @@
   "devDependencies": {
     "@ant-design/cssinjs": "2.1.2",
     "@ant-design/icons": "6.3.4",
+    "@ant-design/x": "2.10.0",
     "@storybook/addon-docs": "10.6.1",
     "@storybook/react-vite": "10.6.1",
     "@testing-library/dom": "^10.0.0",
@@ -115,6 +133,8 @@
     "playwright-core": "1.64.0",
     "react": "^19.1.1",
     "react-dom": "^19.1.1",
+    "react-markdown": "10.1.0",
+    "remark-gfm": "4.0.1",
     "storybook": "10.6.1",
     "tsx": "4.23.15",
     "typescript": "5.9.3",

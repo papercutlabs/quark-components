@@ -10,6 +10,10 @@ if (typeof globalThis.ResizeObserver === "undefined") {
   globalThis.ResizeObserver = ResizeObserverStub as unknown as typeof ResizeObserver;
 }
 
+if (typeof globalThis.IntersectionObserver === "undefined") {
+  globalThis.IntersectionObserver = ResizeObserverStub as unknown as typeof IntersectionObserver;
+}
+
 HTMLCanvasElement.prototype.getContext = function getContext() {
   return {
     fillRect() {},

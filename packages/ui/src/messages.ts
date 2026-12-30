@@ -170,6 +170,22 @@ export type QuarkMessages = {
     /** The mark beside a new entry's words in the field. */
     isNew: string;
   };
+  /** Chat, from "@pcl/quark-ui/chat". */
+  chat: {
+    /** The accessible name of the list of messages. */
+    messages: string;
+    /** The agent's name on the row that says it is working, when the app passes none. */
+    agent: string;
+    /** What the row says while the agent has a message and has not answered. */
+    working: string;
+    /** The input's accessible name, and its placeholder when the app passes none. */
+    message: string;
+    /** The button that picks files. */
+    attach: string;
+    send: string;
+    /** An attached file's remove button, such as "Remove list.pdf". */
+    remove: (name: string) => string;
+  };
   history: {
     title: string;
     recordTitle: string;
@@ -344,6 +360,15 @@ export const enMessages: QuarkMessages = {
     flags: "Flags",
   },
   roleGate: "This action needs a role that may change records. You can still read what is here.",
+  chat: {
+    messages: "Messages",
+    agent: "Agent",
+    working: "Working…",
+    message: "Message",
+    attach: "Attach files",
+    send: "Send",
+    remove: (name) => `Remove ${name}`,
+  },
   history: {
     title: "Change history",
     recordTitle: "History",
