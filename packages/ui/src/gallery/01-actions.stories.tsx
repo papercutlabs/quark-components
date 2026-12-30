@@ -90,7 +90,7 @@ const Buttons: Story = {
           </Space>
         </State>
         <State label="Danger">
-          <Space>
+          <Space wrap>
             <Button danger type="primary">
               Delete team
             </Button>

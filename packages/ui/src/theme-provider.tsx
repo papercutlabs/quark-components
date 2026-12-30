@@ -1,22 +1,22 @@
 "use client";
 
 import { StyleProvider } from "@ant-design/cssinjs";
-import { App, ConfigProvider, Grid, theme as antTheme, type ConfigProviderProps, type ThemeConfig } from "antd";
+import { App, ConfigProvider, theme as antTheme, type ConfigProviderProps, type ThemeConfig } from "antd";
 import { createContext, useContext, useEffect, useMemo, type ReactNode } from "react";
 import { linkButtonStyles } from "./action-link.js";
 import { LanguageContext, useQuarkMessages, type QuarkLanguage } from "./language.js";
+import { usePhoneWidth } from "./media.js";
 import { mergeMessages, type QuarkMessagesOverride } from "./messages.js";
 import { tokens as neutralTokens } from "./generated/neutral-theme.js";
 import { unlayeredAntSelectors, unlayeredAntWarning } from "./layers.js";
 import { BUSY_CSS, useQuarkStyle } from "./styles.js";
-import { antdTheme, applyCssVars } from "./tokens/build.js";
+import { antdTheme, applyCssVars, CSS_VAR_PREFIX, layoutSizes } from "./tokens/build.js";
 import type { Tokens } from "./tokens/types.js";
 
 const TokensContext = createContext<Tokens>(neutralTokens);
 
 /**
- * At phone width (Ant's xs breakpoint,
- * under 576px) every field size that would be under 16px becomes 16px: Input, TextArea, Input.OTP
+ * At phone width (under 600px) every field size that would be under 16px becomes 16px: Input, TextArea, Input.OTP
  * (CodeInput), Password, Search, InputNumber, DatePicker, Mentions, Select (PhoneInput's country
  * picker), Cascader and TreeSelect. Sizes already 16px or more, and every desktop size, are unchanged.
  */
@@ -50,6 +50,22 @@ export function phoneFieldTheme(config: ThemeConfig): ThemeConfig {
   };
 }
 
+/** The Ant components a finger works: their middle and large sizes are as tall as the tap target on a phone. */
+const PHONE_CONTROLS = ["Button", "Input", "InputNumber", "DatePicker", "Mentions", "Select", "Cascader", "TreeSelect", "Segmented", "Radio", "Pagination", "Dropdown", "Form"] as const;
+
+/**
+ * At phone width (under 600px) a control's middle and large sizes are at least `height`, the tokens' tap target. A
+ * taller size a product set stays, and `size="small"` stays small. It is set on each control, not as Ant's own
+ * controlHeight for everything, because Ant also draws avatars, step icons, spinners and small sizes from that one.
+ */
+export function phoneControlTheme(config: ThemeConfig, height: number): ThemeConfig {
+  const design = antTheme.getDesignToken(config);
+  const heights = { controlHeight: Math.max(height, design.controlHeight), controlHeightLG: Math.max(height, design.controlHeightLG) };
+  // A date panel's time columns take their width from the large height (Ant's 1.4 of it); they keep the width they had.
+  const components = { ...config.components, DatePicker: { timeColumnWidth: design.controlHeightLG * 1.4, ...config.components?.DatePicker } };
+  return { ...config, components: { ...components, ...Object.fromEntries(PHONE_CONTROLS.map((key) => [key, { ...heights, ...components[key] }])) } };
+}
+
 /**
  * The 16px field rule where phoneFieldTheme cannot reach: at phone width a button joined to a field in a
  * compound control (Space.Compact) takes the field's 16px, so the input and its attached button read as one
@@ -71,8 +87,18 @@ export function phoneCompactCss(config: ThemeConfig): string {
     .map(([selector]) => `${selector} { font-size: 16px; }`);
   // The pager's "Go to" page box (simple pager and quick jumper) is a field drawn by Pagination, at its text size.
   if (design.fontSize < 16) rules.push(".ant-pagination-simple-pager input, .ant-pagination-options-quick-jumper input { font-size: 16px; }");
-  return rules.length ? `@media (max-width: 575px) {\n  ${rules.join("\n  ")}\n}\n` : "";
+  return rules.length ? `@media (max-width: 599px) {\n  ${rules.join("\n  ")}\n}\n` : "";
 }
+
+/**
+ * Ant's pager never wraps, and nine page buttons at the tap target's width run past a phone's edge. On a phone they
+ * keep its height and share the line's width, each at least two thirds of it; what still has no room goes to a second line.
+ */
+const PAGER_BUTTONS = ["item", "prev", "next", "jump-prev", "jump-next"].map((part) => `.ant-pagination:not(.ant-pagination-mini):not(.ant-pagination-simple) > .ant-pagination-${part}`).join(", ");
+export const PHONE_PAGER_CSS = `@media (max-width: 599px) {
+  .ant-pagination:not(.ant-pagination-mini) { flex-wrap: wrap; gap: var(--q-space-2) var(--q-space-1); }
+  ${PAGER_BUTTONS} { flex: 1 1 calc(var(--q-layout-tap-target) * 2 / 3); min-width: min-content; max-width: var(--q-layout-tap-target); margin-inline-end: 0; }
+}\n`;
 
 /**
  * A Button with `loading` keeps its look at full strength (Ant draws it at 65%), so a busy primary button stays
@@ -169,13 +195,15 @@ export function ThemeProvider({ tokens = neutralTokens, children, target, langua
   const antLocale = locale ?? base.antLocale;
   const resolved = useMemo<QuarkLanguage>(() => ({ messages: words, antLocale }), [words, antLocale]);
   const empty = useMemo(() => renderEmpty ?? quarkRenderEmpty(words.emptyOptions), [renderEmpty, words.emptyOptions]);
-  const screens = Grid.useBreakpoint();
-  const phone = screens.xs === true;
+  const phone = usePhoneWidth();
+  // Always an object, at every width: ConfigProvider draws one layer more when it has a theme, so one that came and went
+  // with the width would remount everything under it.
   const theme = useMemo(() => {
     const config = withBusyButton(antdTheme(tokens) as ThemeConfig);
-    return phone ? phoneFieldTheme(config) : config;
+    return phone ? phoneFieldTheme(phoneControlTheme(config, layoutSizes(tokens).tapTarget)) : config;
   }, [tokens, phone]);
   useQuarkStyle("phone-compact", useMemo(() => phoneCompactCss(theme), [theme]));
+  useQuarkStyle("phone-pager", PHONE_PAGER_CSS);
   useQuarkStyle("form-help", FORM_HELP_CSS);
   useQuarkStyle("table-sorter", TABLE_SORTER_CSS);
   useQuarkStyle("busy", BUSY_CSS);
@@ -192,7 +220,10 @@ export function ThemeProvider({ tokens = neutralTokens, children, target, langua
     const root = target ?? (typeof document === "undefined" ? null : document.documentElement);
     if (!root) return;
     applyCssVars(root, tokens);
-  }, [tokens, target]);
+    // Quark's own chips and bars stand beside Ant's controls, so they take the same height.
+    const height = (theme.components?.Button as { controlHeight?: number } | undefined)?.controlHeight;
+    if (height) root.style.setProperty(`${CSS_VAR_PREFIX}-control-height`, `${height}px`);
+  }, [tokens, target, theme]);
   return (
     <TokensContext.Provider value={tokens}>
       <LanguageContext.Provider value={resolved}>

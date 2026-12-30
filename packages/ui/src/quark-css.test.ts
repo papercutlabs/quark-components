@@ -30,9 +30,9 @@ describe("quark.css", () => {
     expect([...css.matchAll(/:\s*currentcolor\b/gi)].length).toBe(1);
   });
 
-  it("writes no size a theme sets: the only lengths are line widths (1px, 2px), the 16px field floor, the two phone breakpoints, a field's own 1em and a code block's 20lh", () => {
+  it("writes no size a theme sets: the only lengths are line widths (1px, 2px), the 16px field floor, the phone breakpoint, a field's own 1em and a code block's 20lh", () => {
     const lengths = new Set(css.match(/\b\d+(\.\d+)?(px|rem|em|lh|vh|vw|pt|ch)\b/g) ?? []);
-    for (const length of lengths) expect(["0px", "1px", "2px", "16px", "575px", "599px", "1em", "20lh"], length).toContain(length);
+    for (const length of lengths) expect(["0px", "1px", "2px", "16px", "599px", "1em", "20lh"], length).toContain(length);
   });
 
   it("puts the full-width colon after a q-kv key in Chinese, and lets the page set its own", () => {

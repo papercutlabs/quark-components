@@ -96,4 +96,25 @@ export const PhoneMoreOpen: Story = {
     if (more) await userEvent.click(more);
   },
 };
+const FIVE_TABS: SidebarItem[] = [
+  { key: "todo", label: "To do (14)", icon: <UnorderedListOutlined /> },
+  { key: "deliveries", label: "My deliveries", icon: <CalendarOutlined /> },
+  { key: "customers", label: "Customers", icon: <TeamOutlined /> },
+  { key: "invoices", label: "Invoices", icon: <FileTextOutlined /> },
+  { key: "settings", label: "Settings", icon: <SettingOutlined /> },
+];
+/** Five tabs on the narrowest phone: a label with no room on one line takes two, and none is cut. */
+export const PhoneFiveTabs: Story = {
+  name: "Five bottom tabs at 320",
+  globals: { viewport: { value: "small320", isRotated: false } },
+  render: function FiveTabs() {
+    const [selected, setSelected] = useState("deliveries");
+    return (
+      <Flex vertical style={{ padding: "var(--q-space-4)" }}>
+        <Sidebar brand="Example Works" sections={[{ key: "all", items: FIVE_TABS }]} selectedKey={selected} onSelect={setSelected} />
+        <PageHeader title="My deliveries" actions={<Button type="primary">New</Button>} />
+      </Flex>
+    );
+  },
+};
 export const GroupOpensWhenCurrent: Story = { name: "Group opens when current", render: () => <AppFrame start="customers" /> };

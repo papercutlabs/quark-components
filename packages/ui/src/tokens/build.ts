@@ -4,6 +4,8 @@ import { tokens as neutralTokens } from "../generated/neutral-theme.js";
 import type { Tokens } from "./types.js";
 
 export const CSS_VAR_PREFIX = "--q";
+/** The variable PageHeader's phone action bar reads, so that it sits directly above the bottom tabs. */
+export const BOTTOM_TABS_HEIGHT = `${CSS_VAR_PREFIX}-layout-bottom-tabs-height`;
 
 export type AntdThemeConfig = {
   token: Record<string, string | number>;
@@ -737,10 +739,11 @@ export function cssText(vars: Record<string, string>, selector = ":root"): strin
 export function applyCssVars(root: HTMLElement, tokens: Tokens): void {
   const vars = cssVars(tokens);
   // A --q- variable an earlier token set wrote and this one does not (the sidebar's colours, the link
-  // colour) is removed, so a switch of sets leaves nothing of the old one behind.
+  // colour) is removed, so a switch of sets leaves nothing of the old one behind. The bottom tabs' height is not a
+  // token: whoever draws the tabs writes it, and it stays.
   for (let i = root.style.length - 1; i >= 0; i -= 1) {
     const name = root.style.item(i);
-    if (name.startsWith(`${CSS_VAR_PREFIX}-`) && !(name in vars)) root.style.removeProperty(name);
+    if (name.startsWith(`${CSS_VAR_PREFIX}-`) && !(name in vars) && name !== BOTTOM_TABS_HEIGHT) root.style.removeProperty(name);
   }
   for (const [name, value] of Object.entries(vars)) root.style.setProperty(name, value);
   root.style.fontFamily = vars[`${CSS_VAR_PREFIX}-font`] ?? "";

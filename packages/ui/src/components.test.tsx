@@ -85,7 +85,7 @@ describe("link-style actions (Q9, Q10)", () => {
 describe("a field and its attached button at phone width (Q11)", () => {
   it("gives a joined button 16px when the theme's buttons are smaller, at phone width only", () => {
     const css = phoneCompactCss(antdTheme(neutral) as Parameters<typeof phoneCompactCss>[0]);
-    expect(css).toMatch(/@media \(max-width: 575px\)/);
+    expect(css).toMatch(/@media \(max-width: 599px\)/);
     expect(css).toMatch(/\.ant-btn\.ant-btn-compact-item:not\(\.ant-btn-sm\):not\(\.ant-btn-lg\) \{ font-size: 16px; \}/);
     expect(css).toMatch(/\.ant-btn\.ant-btn-sm\.ant-btn-compact-item \{ font-size: 16px; \}/);
     // The large button is already 16px from a 14px base, so it is left alone.

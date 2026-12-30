@@ -2,6 +2,7 @@ import { render, screen, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Sidebar, type SidebarItem } from "./sidebar.js";
+import { COMPONENT_CSS } from "./styles.js";
 import { ThemeProvider } from "./theme-provider.js";
 
 const real = window.matchMedia;
@@ -28,6 +29,15 @@ describe("Sidebar on a phone", () => {
     expect(height()).toContain("--q-layout-tap-target");
     view.unmount();
     expect(height()).toBe("");
+  });
+
+  it("gives a label with no room on one line a second line, and the tabs the height for it", () => {
+    const label = COMPONENT_CSS.match(/\.qr-tabs__label \{[^}]*\}/)![0];
+    expect(label).not.toContain("nowrap");
+    expect(label).toContain("-webkit-line-clamp: 2");
+    const view = render(<Sidebar brand="Example" sections={[{ key: "a", items: items("To do (14)", "My deliveries") }]} />);
+    expect(height()).toContain("2 * 1.25 * var(--q-size-caption, 12px)");
+    view.unmount();
   });
 
   it("puts the sixth item, a group's pages and the footer under More, which closes on a choice", async () => {
