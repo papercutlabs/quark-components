@@ -1,4 +1,4 @@
-import { render } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { Input, theme as antTheme, type ThemeConfig } from "antd";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -41,7 +41,7 @@ describe("fields at phone width (iOS Safari zooms on a field under 16px)", () =>
     });
     const widthIs = (phone: boolean) => {
       window.matchMedia = vi.fn((query: string) => ({
-        matches: phone ? /max-width:\s*575/.test(query) : /min-width/.test(query),
+        matches: phone ? /max-width:\s*599/.test(query) : /min-width/.test(query),
         media: query,
         onchange: null,
         addListener() {},
@@ -62,6 +62,36 @@ describe("fields at phone width (iOS Safari zooms on a field under 16px)", () =>
       );
       expect(inputFontSizes().join(" ")).toMatch(/16px/);
       expect(inputFontSizes().join(" ")).not.toMatch(/14px/);
+    });
+
+    it("keeps what was typed when the width crosses the phone line, and its controls are then at least 44px tall", () => {
+      let phone = false;
+      const listeners = new Set<() => void>();
+      window.matchMedia = vi.fn((query: string) => ({
+        get matches() {
+          return phone && /max-width:\s*599/.test(query);
+        },
+        media: query,
+        addListener() {},
+        removeListener() {},
+        addEventListener: (_: string, listener: () => void) => listeners.add(listener),
+        removeEventListener: (_: string, listener: () => void) => listeners.delete(listener),
+      })) as unknown as typeof window.matchMedia;
+      render(
+        <ThemeProvider>
+          <Input aria-label="Name" />
+        </ThemeProvider>,
+      );
+      const field = screen.getByLabelText<HTMLInputElement>("Name");
+      fireEvent.change(field, { target: { value: "Half typed" } });
+      act(() => {
+        phone = true;
+        for (const listener of [...listeners]) listener();
+      });
+      expect(screen.getByLabelText("Name")).toBe(field);
+      expect(field.value).toBe("Half typed");
+      const heights = [...document.head.querySelectorAll("style")].flatMap((s) => [...(s.textContent ?? "").matchAll(/--ant-control-height:\s*([\d.]+)px/g)].map((m) => Number(m[1])));
+      expect(Math.max(...heights)).toBeGreaterThanOrEqual(44);
     });
 
     it("keeps Ant's Input at the token size on a wide screen", () => {

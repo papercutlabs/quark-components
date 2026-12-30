@@ -448,7 +448,9 @@ li.qr-clickable:hover, .qr-clickable:hover > td { background: var(--q-color-grou
   position: fixed;
   inset: auto 0 0;
   z-index: 10;
-  display: flex;
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-rows: 1fr auto auto 1fr;
   box-sizing: border-box;
   height: var(--q-layout-bottom-tabs-height);
   padding-bottom: env(safe-area-inset-bottom, 0px);
@@ -456,16 +458,16 @@ li.qr-clickable:hover, .qr-clickable:hover > td { background: var(--q-color-grou
   background: var(--q-color-surface);
   font-family: var(--q-font);
 }
+/* Each tab is as wide as its label where they all fit, and shares the room left over; where they don't, the longest
+ labels take a second line. The icons, and the labels' first lines, are level across the tabs. */
 .qr-tabs__tab {
-  display: flex;
-  flex: 1 1 0;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: var(--q-space-1);
+  display: grid;
+  grid-row: 1 / -1;
+  grid-template-rows: subgrid;
+  justify-items: center;
   min-width: 0;
   margin: 0;
-  padding: 0 var(--q-space-1);
+  padding: 0 calc(var(--q-space-1) / 2);
   border: 0;
   background: transparent;
   color: var(--q-color-muted);
@@ -475,10 +477,18 @@ li.qr-clickable:hover, .qr-clickable:hover > td { background: var(--q-color-grou
   line-height: 1.25;
 }
 .qr-tabs__label {
+  display: -webkit-box;
+  grid-row: 3;
   max-width: 100%;
+  margin-top: var(--q-space-1);
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  text-align: center;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.qr-tabs__tab > .qr-tabs__icon {
+  grid-row: 2;
 }
 .qr-tabs__icon {
   display: inline-flex;

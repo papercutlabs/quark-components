@@ -3,9 +3,8 @@
  * Load a generated theme first (@pcl/quark-ui/neutral.css, or the product's own from quark-theme), then
  * this file. Every colour and size comes from that theme's --q- variables, so this one file serves every
  * product. The only lengths written here are 0, Ant's line widths (1px and 2px), the 16px floor for
- * fields at phone width, the 575px phone breakpoint of Ant's fields, the 599px phone breakpoint of the
- * conversion table (phone is under 600px), 1em (a field's own text size) and 20lh (a code block's twenty
- * lines).
+ * fields at phone width, the 599px phone breakpoint (phone is under 600px), 1em (a field's own text size) and
+ * 20lh (a code block's twenty lines).
  * Markup is documented in the README and component Storybook examples.
  *
  * Everything here is in the cascade layer `quark`, over Ant Design's layer `antd` . An app's own
@@ -355,7 +354,7 @@ textarea.q-input {
   box-shadow: 0 0 0 2px var(--q-danger-fill);
 }
 /* At phone width a field's text is at least 16px, or iOS Safari zooms the page when it gets focus. */
-@media (max-width: 575px) {
+@media (max-width: 599px) {
   .q-input {
     font-size: max(16px, var(--q-size-body));
   }
@@ -631,7 +630,7 @@ textarea.q-input {
 .q-compact > :focus {
   z-index: 1;
 }
-@media (max-width: 575px) {
+@media (max-width: 599px) {
   .q-compact > .q-button {
     font-size: max(16px, var(--q-size-body));
   }

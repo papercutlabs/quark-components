@@ -6,11 +6,15 @@ import { useEffect, useId, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useQuarkMessages } from "./language.js";
 import type { SidebarItem, SidebarProps } from "./sidebar.js";
+import { BOTTOM_TABS_HEIGHT } from "./tokens/build.js";
 
-/** The variable PageHeader's phone action bar reads, so that it sits directly above the tabs. */
-const HEIGHT_VARIABLE = "--q-layout-bottom-tabs-height";
-/** The tabs' whole height, the phone's safe area included. On :root a scoped theme's variables may not reach it, so each has its default. */
-const HEIGHT = "calc(var(--q-layout-tap-target, 48px) + var(--q-space-2, 8px) + env(safe-area-inset-bottom, 0px))";
+/**
+ * The tabs' whole height: an icon over two lines of label, with the space around them and the top line, and the phone's
+ * safe area. It is the same with one line, so nothing moves when a label's number grows. On :root a scoped theme's
+ * variables may not reach it, so each has its default.
+ */
+const HEIGHT =
+  "calc(max(var(--q-layout-tap-target, 48px), var(--q-layout-sidebar-icon-size, 18px) + 2 * 1.25 * var(--q-size-caption, 12px) + var(--q-space-1, 4px)) + var(--q-space-2, 8px) + 1px + env(safe-area-inset-bottom, 0px))";
 const MOST_TABS = 5;
 
 /**
@@ -29,11 +33,11 @@ export function SidebarTabs({ sections, footer = [], selectedKey, onSelect, labe
 
   useEffect(() => {
     const root = document.documentElement.style;
-    const before = root.getPropertyValue(HEIGHT_VARIABLE);
-    root.setProperty(HEIGHT_VARIABLE, HEIGHT);
+    const before = root.getPropertyValue(BOTTOM_TABS_HEIGHT);
+    root.setProperty(BOTTOM_TABS_HEIGHT, HEIGHT);
     return () => {
-      if (before) root.setProperty(HEIGHT_VARIABLE, before);
-      else root.removeProperty(HEIGHT_VARIABLE);
+      if (before) root.setProperty(BOTTOM_TABS_HEIGHT, before);
+      else root.removeProperty(BOTTOM_TABS_HEIGHT);
     };
   }, []);
 

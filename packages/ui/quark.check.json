@@ -37,14 +37,6 @@
       "match": "36px above div.q-field",
       "reason": "Story scaffolding: the story stacks three separate field examples in a column with its own 12px gap on top of each field's 24px bottom margin; a page of q-field fields alone has 24px between them.",
       "approvedBy": "Quark component maintainers"
-    },
-    {
-      "screen": "available-navigation--breadcrumb-and-pagination",
-      "rule": "text-fit",
-      "width": 390,
-      "match": "ant-pagination-total-text",
-      "reason": "Ant's own Pagination, shown as Ant draws it in the gallery of available components: at 390 its total text wraps to two lines inside Ant's fixed-height pager item and spills below it. The fault is in Ant's component, not in Quark's; an app showing a total on a phone gives the pager room or drops showTotal there.",
-      "approvedBy": "Quark component maintainers"
     }
   ],
   "screens": [

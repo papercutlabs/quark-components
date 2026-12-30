@@ -2,6 +2,8 @@
 
 React components and plain CSS controls. The default theme is neutral. Wrap React content in `ThemeProvider`; its `tokens` prop accepts a product token set. Import `@pcl/quark-ui/quark.css` for class-based controls outside React.
 
+Under 600px `ThemeProvider` makes Ant's fields at least 16px text, and its buttons, fields, segmented and radio buttons, pager and dropdown rows as tall as the tokens' tap target (`base.layout.tapTarget`, 48px unless set). `--q-control-height` holds the same height there. `size="small"` stays small, a taller `controlHeight` of the product's own stays, and nothing under `ThemeProvider` remounts when the width crosses 600px, so an application needs no `ConfigProvider` of its own for this.
+
 The main entry exports phone inputs and validation, CodeInput, ThemeProvider, BrandMark, ActionLink, useDoneButton, InfoButton, StatusPill, PageHeader, StatusHeader, row links, Sidebar, settings controls, SetupChecks, ManagedList, TableBar, Image, PickOrAdd, RepeatableRows, SummaryRow and RecordTable. Generated TypeScript declarations retain each component's props and defaults. Storybook provides interactive demonstrations and prop controls.
 
 `Chat` has an entry of its own, `@pcl/quark-ui/chat`, because it alone needs `@ant-design/x`, `react-markdown` and `remark-gfm`. An application without a chat installs none of them, and its script does not grow.
