@@ -12,6 +12,7 @@ export const zhMessages: QuarkMessages = {
   moreActions: "更多操作",
   codeInput: "验证码",
   sidebar: "主导航",
+  more: "更多",
   breadcrumb: "面包屑导航",
   done: "已完成",
   settings: {
@@ -36,6 +37,7 @@ export const zhMessages: QuarkMessages = {
     filter: "添加筛选",
     filters: "筛选",
     filtersCount: (count) => `筛选 (${count})`,
+    toggle: (label, count) => `${label} (${count})`,
     clear: "清除",
     apply: "应用",
     custom: "自定义",

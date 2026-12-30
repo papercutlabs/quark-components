@@ -54,9 +54,15 @@ export type TableBarFilter = {
   id: string;
   /** The filter's name, as the chip shows it before its value: "Customer". */
   label: string;
-  kind: "select" | "multi-select" | "date-range" | "text";
+  /**
+   * `toggle` is on or off, such as "Waiting on you (20)": one chip, always on the line, that a press turns on and off.
+   * Its value is "on" while it is on.
+   */
+  kind: "select" | "multi-select" | "date-range" | "text" | "toggle";
   /** The choices of a select or multi-select. */
   options?: { value: string; label: string }[];
+  /** How many records a toggle leaves, shown after its label. At 0 it cannot be turned on. */
+  count?: number;
   /** One of the one or two filters most people use: always on the filter line, a date range first. */
   promoted?: boolean;
   /** A date range's presets, in order; "Custom" follows them. Default DATE_PRESETS; FORWARD_DATE_PRESETS looks ahead. */
@@ -102,6 +108,7 @@ export function filterValueText(filter: TableBarFilter, value: TableBarValue | u
   const words = wordsArg && typeof wordsArg === "object" ? wordsArg : enMessages.tableBar;
   if (!isFilterSet(value)) return "";
   const optionLabel = (v: string) => filter.options?.find((o) => o.value === v)?.label ?? v;
+  if (filter.kind === "toggle") return filter.label;
   if (typeof value === "string") return filter.kind === "text" ? value : optionLabel(value);
   if (Array.isArray(value)) return value.map(optionLabel).join(", ");
   const range = value as DateRangeValue;
@@ -226,6 +233,9 @@ function FilterEditor({ filter, value, onChange, onDone, inPanel }: { filter: Ta
       );
     case "date-range":
       return <DateRangeEditor filter={filter} value={value} onChange={onChange} onDone={onDone} inPanel={inPanel} />;
+    // A toggle is its own chip on the line.
+    case "toggle":
+      return null;
   }
 }
 
@@ -256,14 +266,14 @@ export function useMorePastEdge(deps: unknown[]) {
 /**
  * What sits above a table, under the page's PageHeader: one filter line (search, the date range and the one or two common filters as chips, "Filter"
  * to add another as a chip, Clear), and the count and totals directly above the table. Every set filter
- * shows as a chip with its value. Under 600px: search and "Filters (n)", which opens a panel with Apply;
+ * shows as a chip with its value; a toggle is a chip that is always there. Under 600px: search and "Filters (n)", which opens a panel with Apply;
  * the set filters scroll sideways as chips under it, each capped with "…", a fade at the right edge when
  * more are past it, and a tap on a chip shows its full value.
  *
  * Controlled: the app holds the values and the search, and fetches nothing through this component. The app
  * renders its PageHeader (title and actions) above it, in a q-page or another parent whose gap spaces them.
  */
-export function TableBar({ filters, values, onChange, search, onSearchChange, searchPlaceholder, count, summary }: TableBarProps) {
+export function TableBar({ filters: allFilters, values, onChange, search, onSearchChange, searchPlaceholder, count, summary }: TableBarProps) {
   useComponentStyles();
   const words = useQuarkMessages().tableBar;
   const searchWords = searchPlaceholder ?? words.search;
@@ -274,13 +284,15 @@ export function TableBar({ filters, values, onChange, search, onSearchChange, se
   const latest = useRef(values);
   latest.current = values;
 
+  const toggles = allFilters.filter((f) => f.kind === "toggle");
+  const filters = allFilters.filter((f) => f.kind !== "toggle");
   const active = filters.filter((f) => isFilterSet(values[f.id]));
   const promoted = [...filters.filter((f) => f.promoted && f.kind === "date-range"), ...filters.filter((f) => f.promoted && f.kind !== "date-range")];
   const others = filters.filter((f) => !f.promoted && (isFilterSet(values[f.id]) || added.includes(f.id)));
   const addable = filters.filter((f) => !f.promoted && !isFilterSet(values[f.id]) && !added.includes(f.id));
-  const anything = active.length > 0 || search !== "" || added.length > 0;
+  const anything = active.length > 0 || toggles.some((f) => isFilterSet(values[f.id])) || search !== "" || added.length > 0;
   const chipsShown = [...promoted, ...others].filter((f) => isFilterSet(values[f.id]));
-  const { ref: chipRow, more } = useMorePastEdge([phone, chipsShown.map((f) => `${f.id}:${filterValueText(f, values[f.id], words)}`).join("|")]);
+  const { ref: chipRow, more } = useMorePastEdge([phone, toggles.map((f) => `${f.label}:${f.count}`).join("|"), chipsShown.map((f) => `${f.id}:${filterValueText(f, values[f.id], words)}`).join("|")]);
 
   const set = (id: string, value: TableBarValue | undefined) => onChange(withValue(values, id, value));
   const clear = () => {
@@ -310,6 +322,15 @@ export function TableBar({ filters, values, onChange, search, onSearchChange, se
   );
 
   const chipText = (f: TableBarFilter) => (isFilterSet(values[f.id]) ? words.chip(f.label, filterValueText(f, values[f.id], words)) : f.label);
+
+  const toggleChip = (f: TableBarFilter) => {
+    const on = isFilterSet(values[f.id]);
+    return (
+      <button key={f.id} type="button" className={on ? "qr-chip qr-chip--toggle qr-chip--set" : "qr-chip qr-chip--toggle"} aria-pressed={on} disabled={f.count === 0 && !on} onClick={() => set(f.id, on ? undefined : "on")}>
+        <span className="qr-chip__text">{f.count === undefined ? f.label : words.toggle(f.label, f.count)}</span>
+      </button>
+    );
+  };
 
   const deskChip = (f: TableBarFilter) => {
     const on = isFilterSet(values[f.id]);
@@ -368,8 +389,9 @@ export function TableBar({ filters, values, onChange, search, onSearchChange, se
               </Button>
             ) : null}
           </div>
-          {chipsShown.length ? (
+          {toggles.length || chipsShown.length ? (
             <div ref={chipRow} className="qr-chips" data-more={more ? "" : undefined}>
+              {toggles.map(toggleChip)}
               {chipsShown.map(phoneChip)}
             </div>
           ) : null}
@@ -382,7 +404,7 @@ export function TableBar({ filters, values, onChange, search, onSearchChange, se
             styles={{ section: { maxHeight: "85vh" } }}
             footer={
               <Flex justify="flex-end" gap="var(--q-space-2)">
-                <Button onClick={() => setPanel({})}>{words.clear}</Button>
+                <Button onClick={() => setPanel(Object.fromEntries(toggles.map((f) => [f.id, values[f.id]])))}>{words.clear}</Button>
                 <Button
                   type="primary"
                   onClick={() => {
@@ -409,6 +431,7 @@ export function TableBar({ filters, values, onChange, search, onSearchChange, se
       ) : (
         <div ref={line} className="qr-table-bar__line">
           {searchField}
+          {toggles.map(toggleChip)}
           {[...promoted, ...others].map(deskChip)}
           {addable.length ? (
             <Dropdown

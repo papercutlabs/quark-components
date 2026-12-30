@@ -4,6 +4,8 @@ import { DownOutlined } from "@ant-design/icons";
 import { Layout } from "antd";
 import { useId, type ReactNode } from "react";
 import { useQuarkMessages } from "./language.js";
+import { usePhoneWidth } from "./media.js";
+import { SidebarTabs } from "./sidebar-tabs.js";
 import { useComponentStyles } from "./styles.js";
 import { useTokens } from "./theme-provider.js";
 import { SIDEBAR_WIDTH } from "./tokens/build.js";
@@ -106,9 +108,20 @@ function Section({ section, selectedKey, onSelect }: { section: SidebarSection; 
   );
 }
 
-/** A 240px sidebar with sections, current-page selection, groups and footer items. Colours come from base.sidebar or the primary. */
-export function Sidebar({ sections, footer = [], selectedKey, onSelect, brand, label }: SidebarProps) {
+/**
+ * A 240px sidebar with sections, current-page selection, groups and footer items. Colours come from base.sidebar or the primary.
+ *
+ * Under 600px it is tabs fixed at the bottom of the screen: the items, at most five, with the rest, the groups' pages and
+ * the footer under More. While the tabs show, `--q-layout-bottom-tabs-height` on `:root` holds their height, so PageHeader's
+ * action bar sits above them, and the document has that much room at its end. An app that scrolls a pane of its own
+ * instead of the document pads that pane's end with the variable.
+ */
+export function Sidebar(props: SidebarProps) {
   useComponentStyles();
+  return usePhoneWidth() ? <SidebarTabs {...props} /> : <SidebarColumn {...props} />;
+}
+
+function SidebarColumn({ sections, footer = [], selectedKey, onSelect, brand, label }: SidebarProps) {
   const words = useQuarkMessages();
   const tokens = useTokens();
   const name = brand ?? tokens.product?.name;

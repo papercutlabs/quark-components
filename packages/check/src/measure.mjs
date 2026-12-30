@@ -336,7 +336,7 @@ export async function measure(opts) {
 
 
   if (on.has("row-open-button")) {
-    const ROW = "tr, [role=row], .ant-list-item, .q-list > li";
+    const ROW = "tr, [role=row], .ant-list-item, .q-list > li, .qr-list > li";
     for (const el of document.querySelectorAll(`:is(${ROW}) :is(button, [role=button], a[href])`)) {
       if (!vis(el) || ignored(el)) continue;
       const name = words(el.getAttribute("aria-label") || el.textContent || el.getAttribute("title"));
@@ -365,7 +365,7 @@ export async function measure(opts) {
       const key = Object.keys(el).find((k) => k.startsWith("__reactProps$"));
       return !!(key && el[key] && typeof el[key].onClick === "function");
     };
-    for (const row of document.querySelectorAll("tbody > tr, [role=row], .ant-list-item")) {
+    for (const row of document.querySelectorAll("tbody > tr, [role=row], .ant-list-item, .qr-list > li")) {
       if (!vis(row) || ignored(row) || row.closest("thead") || (getComputedStyle(row).cursor !== "pointer" && !handler(row))) continue;
       const first = row.querySelector(":scope > td, :scope > [role=cell], :scope > [role=gridcell]");
       if (!(first ?? row).querySelector("a[href]")) add("row-open-button", row, `${describe(row)} is clickable but has no link in its ${first ? "first cell" : "content"}`);
@@ -1534,7 +1534,7 @@ export async function measure(opts) {
       // A list's own date filter: a box up to six levels above the picker also holds the table or list it filters, or
       // up to three levels above it also holds a search field or another filter.
       let listFilter = false;
-      for (let a = p.parentElement, i = 0; a && i < 6 && !listFilter; a = a.parentElement, i++) listFilter = !!a.querySelector("table, .ant-table, .ant-list, .q-list, [role=grid]") || (i < 3 && !!a.querySelector("input[type=search], .ant-input-search, .ant-select, .qr-table-bar, .q-chip, .qr-chip"));
+      for (let a = p.parentElement, i = 0; a && i < 6 && !listFilter; a = a.parentElement, i++) listFilter = !!a.querySelector("table, .ant-table, .ant-list, .q-list, .qr-list, [role=grid]") || (i < 3 && !!a.querySelector("input[type=search], .ant-input-search, .ant-select, .qr-table-bar, .q-chip, .qr-chip"));
       if (!listFilter && framed) periods.content.push(value);
     }
     facts.periods = periods;

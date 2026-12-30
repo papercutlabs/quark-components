@@ -39,7 +39,7 @@ const meta: Meta = {
     docs: {
       description: {
         component:
-          "A table of records. From 600px it is Ant's Table with every Table prop and clickable rows. Under 600px each record is one line : the primary field on the left, the status as a dot and a word on the right, and a chevron; the whole row opens the record. `phone.primary` and `phone.status` choose the fields, `phone.href` the address. In quark.css: `q-phone-list`, `q-phone-row`, and `q-record-table` to switch without script.",
+          "A table of records. From 600px it is Ant's Table with every Table prop and clickable rows. Under 600px each record is one line : the primary field on the left, the status as a dot and a word on the right, and a chevron; the whole row opens the record. `phone.primary` and `phone.status` choose the fields, `phone.href` the address. A record that opens nothing has no address: its row is not clickable, and on a phone it shows its whole name with `phone.detail` under it. `depth` indents records that sit under one another. In quark.css: `q-phone-list`, `q-phone-row`, and `q-record-table` to switch without script.",
       },
     },
   },
@@ -97,6 +97,41 @@ export const LorriesPhone: Story = { name: "Lorries at 390", globals: { viewport
 
 /** People at 1440: the desktop table, unchanged. */
 export const PeopleDesktop: Story = { name: "People at 1440", globals: { viewport: { value: "desktop1440", isRotated: false } }, render: () => <PeoplePage /> };
+
+type Area = { id: string; name: string; lead: string; level: number; page: boolean };
+const AREAS: Area[] = [
+  { id: "a1", name: "Operations", lead: "Alex Morgan", level: 0, page: true },
+  { id: "a2", name: "Yard", lead: "Bea Lindqvist", level: 1, page: true },
+  { id: "a3", name: "Weighbridge, which also takes the deliveries that come in after the yard has closed", lead: "Georgina Featherstonehaugh-Smythe", level: 2, page: false },
+  { id: "a4", name: "Drivers", lead: "Emeka Obi", level: 1, page: false },
+  { id: "a5", name: "Office", lead: "Dana Whitfield", level: 0, page: true },
+];
+
+function AreasPage() {
+  return (
+    <Flex vertical gap="var(--q-space-4)" style={{ padding: "var(--q-space-4)" }}>
+      <PageHeader title="Areas" />
+      <RecordTable<Area>
+        rowKey="id"
+        size="middle"
+        pagination={false}
+        dataSource={AREAS}
+        depth={(a) => a.level}
+        columns={[
+          { title: "Area", dataIndex: "name", render: (name: string, a) => (a.page ? <RowLink href={`#${a.id}`}>{name}</RowLink> : name) },
+          { title: "Led by", dataIndex: "lead" },
+        ]}
+        phone={{ primary: "name", detail: (a) => `Led by ${a.lead}`, href: (a) => (a.page ? `#${a.id}` : undefined) }}
+      />
+    </Flex>
+  );
+}
+
+/** Areas under one another (`depth`), two of which open nothing (`phone.href` gives undefined): those rows are not clickable. */
+export const AreasDesktop: Story = { name: "Records under one another, some that open nothing, at 1440", globals: { viewport: { value: "desktop1440", isRotated: false } }, render: () => <AreasPage /> };
+
+/** The same at 390: a record that opens nothing shows its whole name and `phone.detail`, with no chevron. */
+export const AreasPhone: Story = { name: "Records under one another, some that open nothing, at 390", globals: { viewport: { value: "phone390", isRotated: false } }, render: () => <AreasPage /> };
 
 function PeopleState({ loading }: { loading: boolean }) {
   return (

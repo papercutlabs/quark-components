@@ -11,7 +11,7 @@ export { InfoButton, type InfoButtonProps } from "./info-button.js";
 export { StatusPill, type StatusPillProps } from "./status-pill.js";
 export { PageHeader, type PageHeaderProps, type PageHeaderTrailStep } from "./page-header.js";
 export { StatusHeader, type StatusHeaderProps } from "./status-header.js";
-export { ClickableListItem, clickableRow, RowChevron, RowControls, RowLink, type ClickableListItemProps, type RowLinkProps } from "./rows.js";
+export { ClickableList, ClickableListItem, clickableRow, RowChevron, RowControls, RowLink, type ClickableListItemProps, type RowLinkProps } from "./rows.js";
 export { Sidebar, type SidebarItem, type SidebarPage, type SidebarProps, type SidebarSection } from "./sidebar.js";
 export { SettingsRow, SettingsSection, SettingsShell, type SettingsRowProps, type SettingsSectionSpec, type SettingsShellProps } from "./settings.js";
 export { SetupChecks, type SetupCheck, type SetupCheckState, type SetupChecksProps } from "./setup-checks.js";

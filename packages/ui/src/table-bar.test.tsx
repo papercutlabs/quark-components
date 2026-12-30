@@ -58,6 +58,35 @@ function Harness({ initial = {}, onChange, onSearchChange, ...rest }: { initial?
   );
 }
 
+describe("TableBar's toggle filter", () => {
+  const mine: TableBarFilter = { id: "mine", label: "Waiting on you", kind: "toggle", count: 20 };
+
+  it("turns on and off with one press, and Clear turns it off", async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(<Harness filters={[...FILTERS, mine]} onChange={onChange} />);
+    const chip = () => screen.getByRole("button", { name: "Waiting on you (20)" });
+    expect(chip()).toHaveAttribute("aria-pressed", "false");
+    expect(screen.queryByText("Clear")).toBeNull();
+    await user.click(chip());
+    expect(onChange).toHaveBeenLastCalledWith({ mine: "on" });
+    expect(chip()).toHaveAttribute("aria-pressed", "true");
+    await user.click(chip());
+    expect(onChange).toHaveBeenLastCalledWith({});
+    await user.click(chip());
+    await user.click(screen.getByText("Clear"));
+    expect(chip()).toHaveAttribute("aria-pressed", "false");
+  });
+
+  it("cannot be turned on when it leaves no records, and can still be turned off", () => {
+    const { unmount } = render(<Harness filters={[{ ...mine, count: 0 }]} />);
+    expect(screen.getByRole("button", { name: "Waiting on you (0)" })).toBeDisabled();
+    unmount();
+    render(<Harness filters={[{ ...mine, count: 0 }]} initial={{ mine: "on" }} />);
+    expect(screen.getByRole("button", { name: "Waiting on you (0)" })).toBeEnabled();
+  });
+});
+
 describe("TableBar on a wide screen", () => {
   it("puts search, the date range, the promoted filter, the set filters, Filter and Clear on one line, in that order", () => {
     const { container } = render(<Harness initial={{ customer: "hb", status: ["open"] }} />);
@@ -181,6 +210,21 @@ describe("TableBar on a phone", () => {
     const chips = [...container.querySelectorAll(".qr-chips .qr-chip")].map((c) => c.textContent);
     expect(chips).toEqual(["Date: This month", "Customer: Harbourline Builders Group", "Status: Open, Done", "Driver: Sam Lee"]);
     expect(container.querySelector(".qr-chips .qr-chip__remove")).toBeNull();
+  });
+
+  it("shows a toggle as a chip under the search and leaves it out of the panel, whose Clear keeps it", async () => {
+    screenWidth(390);
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    const mine: TableBarFilter = { id: "mine", label: "Waiting on you", kind: "toggle", count: 20 };
+    const { container } = render(<Harness filters={[...FILTERS, mine]} initial={{ mine: "on", customer: "hb" }} onChange={onChange} />);
+    expect([...container.querySelectorAll(".qr-chips .qr-chip")].map((c) => c.textContent)).toEqual(["Waiting on you (20)", "Customer: Harbourline Builders Group"]);
+    await user.click(screen.getByRole("button", { name: "Filters (1)" }));
+    const panel = await screen.findByRole("dialog");
+    expect(within(panel).queryByText(/Waiting on you/)).toBeNull();
+    await user.click(within(panel).getByText("Clear"));
+    await user.click(within(panel).getByRole("button", { name: "Apply" }));
+    expect(onChange).toHaveBeenLastCalledWith({ mine: "on" });
   });
 
   it("shows no Filters button when the app gives no filters", () => {

@@ -15,8 +15,13 @@ export type RecordTablePhone<T> = {
   primary: RecordField<T>;
   /** The record's status, on the right: a dot and a word, such as a StatusPill. */
   status?: RecordField<T>;
-  /** The record's own address: the row is one link to it. */
-  href: (record: T) => string;
+  /**
+   * The record's own address: the row is one link to it. Leave it out for records that open nothing, or return undefined
+   * for one that doesn't: its row is no link, has no chevron, shows its primary field in full and `detail` under it.
+   */
+  href?: (record: T) => string | undefined;
+  /** The rest of a record that opens nothing, muted under its primary field. A row that opens leaves it to the record's page. */
+  detail?: RecordField<T>;
   /** A router's link component (for example react-router's Link), given the same props as an `<a>`. */
   linkAs?: ComponentType<AnchorHTMLAttributes<HTMLAnchorElement> & Record<string, unknown>>;
   /** Extra props for `linkAs` per record, such as react-router's `to`. */
@@ -26,35 +31,49 @@ export type RecordTablePhone<T> = {
 export type RecordTableProps<T> = TableProps<T> & {
   /** The phone form (under 600px): one line per record, the primary field, the status and a chevron. */
   phone: RecordTablePhone<T>;
+  /** For records that sit under one another: how many levels down a record is, 0 at the top. Its first column is indented by it, always open. */
+  depth?: (record: T) => number;
 };
 
 const show = <T,>(field: RecordField<T> | undefined, record: T): ReactNode => (field === undefined ? null : typeof field === "function" ? field(record) : (record[field] as ReactNode));
 
+/** The columns with the first one (the first under a group heading, too) indented by the record's depth. */
+function indented<T>(columns: TableProps<T>["columns"], depth: (record: T) => number): TableProps<T>["columns"] {
+  const [first, ...rest] = columns ?? [];
+  if (!first) return columns;
+  if ("children" in first) return [{ ...first, children: indented(first.children, depth) ?? [] }, ...rest];
+  const onCell: typeof first.onCell = (record, index) => {
+    const cell = first.onCell?.(record, index);
+    return { ...cell, className: ["qr-depth", cell?.className].filter(Boolean).join(" "), style: { ...cell?.style, ["--q-depth" as string]: depth(record) } };
+  };
+  return [{ ...first, onCell }, ...rest];
+}
+
 /**
  * A table of records. From 600px it is
- * Ant's Table, with every Table prop, and its rows clickable: its first column must
+ * Ant's Table, with every Table prop, and the rows of records that open (`phone.href`) clickable: their first column must
  * render a RowLink, the record's one real link, whose area covers the row. Under 600px each
  * record is one line: the primary field on the left, the status as a dot and a word on the right, and a
- * chevron; the whole row is one link that opens the record. The list is Quark's own markup (quark.css's
+ * chevron; the whole row is one link that opens the record, unless the record opens nothing. The list is Quark's own markup (quark.css's
  * q-phone-list), and keeps the table's data, loading, empty text, paging and className. The switch is
  * usePhoneWidth (PHONE_QUERY), which a product can use to match it in its own code.
  */
-export function RecordTable<T extends object>({ phone, rowClassName, ...table }: RecordTableProps<T>) {
+export function RecordTable<T extends object>({ phone, depth, rowClassName, ...table }: RecordTableProps<T>) {
   useComponentStyles();
   const narrow = usePhoneWidth();
   if (!narrow) {
     const rowClass: TableProps<T>["rowClassName"] = (record, index, indent) =>
-      [clickableRow, typeof rowClassName === "function" ? rowClassName(record, index, indent) : rowClassName].filter(Boolean).join(" ");
-    return <Table<T> {...table} rowClassName={rowClass} />;
+      [phone.href?.(record) !== undefined && clickableRow, typeof rowClassName === "function" ? rowClassName(record, index, indent) : rowClassName].filter(Boolean).join(" ");
+    return <Table<T> {...table} columns={depth ? indented(table.columns, depth) : table.columns} rowClassName={rowClass} />;
   }
-  return <PhoneList<T> phone={phone} table={table} />;
+  return <PhoneList<T> phone={phone} depth={depth} table={table} />;
 }
 
 /**
  * The phone form: Quark's own list markup, the same as quark.css's q-phone-list and q-phone-row, with the
  * table's loading, empty text, paging (its onChange too) and className on the list's root.
  */
-function PhoneList<T extends object>({ phone, table }: { phone: RecordTablePhone<T>; table: Omit<TableProps<T>, "rowClassName"> }) {
+function PhoneList<T extends object>({ phone, depth, table }: { phone: RecordTablePhone<T>; depth?: (record: T) => number; table: Omit<TableProps<T>, "rowClassName"> }) {
   const { dataSource, rowKey, loading, locale, pagination, className, style } = table;
   const all = dataSource ? [...dataSource] : [];
   const paging = pagination === false ? null : { hideOnSinglePage: true, ...(pagination ?? {}) };
@@ -82,8 +101,23 @@ function PhoneList<T extends object>({ phone, table }: { phone: RecordTablePhone
         {shown.length ? (
           <ul className="qr-phone-list">
             {shown.map((record, i) => {
-              const props = { className: "qr-phone-row", href: phone.href(record), ...(phone.linkProps?.(record) ?? {}) };
+              const key = keyOf(record, all.indexOf(record) === -1 ? i : all.indexOf(record));
+              const href = phone.href?.(record);
+              const style = depth ? { ["--q-depth" as string]: depth(record) } : undefined;
               const status = show(phone.status, record);
+              if (href === undefined) {
+                const detail = show(phone.detail, record);
+                return (
+                  <li key={key} className="qr-phone-row qr-phone-row--plain" style={style}>
+                    <div className="qr-phone-row__primary">
+                      {show(phone.primary, record)}
+                      {detail !== null && detail !== undefined ? <div className="qr-phone-row__detail">{detail}</div> : null}
+                    </div>
+                    {status !== null && status !== undefined ? <span className="qr-phone-row__status">{status}</span> : null}
+                  </li>
+                );
+              }
+              const props = { className: "qr-phone-row", style, href, ...(phone.linkProps?.(record) ?? {}) };
               const content = (
                 <>
                   <span className="qr-phone-row__primary">{show(phone.primary, record)}</span>
@@ -93,7 +127,7 @@ function PhoneList<T extends object>({ phone, table }: { phone: RecordTablePhone
                   </span>
                 </>
               );
-              return <li key={keyOf(record, all.indexOf(record) === -1 ? i : all.indexOf(record))}>{Link ? <Link {...props}>{content}</Link> : <a {...props}>{content}</a>}</li>;
+              return <li key={key}>{Link ? <Link {...props}>{content}</Link> : <a {...props}>{content}</a>}</li>;
             })}
           </ul>
         ) : spinning ? (

@@ -92,9 +92,46 @@ describe("RecordTable", () => {
     const blocks = (css: string) => [...css.matchAll(/([^{}@]+)\{([^{}]*)\}/g)].map((m) => ({ selector: m[1]!.trim().replace(/\s+/g, " "), decls: m[2]!.split(";").map((d) => d.trim()).filter(Boolean) }));
     const ours = blocks(PHONE_LIST_CSS).map((b) => ({ ...b, selector: b.selector.replace(/qr-/g, "q-") }));
     const theirs = blocks(quark).filter((b) => b.selector.startsWith(".q-phone-"));
-    expect(ours.length).toBe(8);
+    expect(ours.length).toBe(11);
     expect(theirs.map((b) => b.selector).sort()).toEqual(ours.map((b) => b.selector).sort());
     for (const rule of ours) expect(theirs.find((b) => b.selector === rule.selector)?.decls.sort(), rule.selector).toEqual([...rule.decls].sort());
+  });
+
+  describe("with records that open nothing, and records under one another", () => {
+    const asks = (width: number) => {
+      screenWidth(width);
+      return render(
+        <ThemeProvider>
+          <RecordTable<Person>
+            rowKey="id"
+            dataSource={PEOPLE}
+            columns={[{ title: "Name", dataIndex: "name", onCell: () => ({ className: "own" }) }, { title: "Role", dataIndex: "role" }]}
+            depth={(p) => (p.id === "p2" ? 1 : 0)}
+            phone={{ primary: "name", detail: "role", status: () => "Open", href: (p) => (p.id === "p1" ? "/people/p1" : undefined) }}
+          />
+        </ThemeProvider>,
+      );
+    };
+
+    it("makes only the rows that open clickable, and indents the first column, from 600px", () => {
+      const { container } = asks(1440);
+      const rows = [...container.querySelectorAll<HTMLElement>("tbody tr.ant-table-row")];
+      expect(rows.map((r) => r.classList.contains("qr-clickable"))).toEqual([true, false]);
+      const first = rows.map((r) => r.querySelector("td")!);
+      expect(first.map((td) => td.style.getPropertyValue("--q-depth"))).toEqual(["0", "1"]);
+      expect(first[1]!.className).toContain("qr-depth own");
+      expect(container.querySelectorAll("tbody td.qr-depth")).toHaveLength(2);
+    });
+
+    it("draws the others on a phone as a line that is no link and has no chevron, with the rest of the record under its name", () => {
+      const { container } = asks(390);
+      expect(screen.getAllByRole("link")).toHaveLength(1);
+      expect(screen.getByRole("link").textContent).toBe("Alex MorganOpen");
+      const plain = container.querySelector<HTMLElement>("li.qr-phone-row--plain")!;
+      expect(plain.textContent).toBe("Carlos MendesOfficeOpen");
+      expect(plain.querySelector(".qr-phone-row__chevron")).toBeNull();
+      expect(plain.style.getPropertyValue("--q-depth")).toBe("1");
+    });
   });
 
   it("tells the table's onChange of a page change on a phone", async () => {
