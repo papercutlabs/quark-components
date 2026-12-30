@@ -53,6 +53,9 @@ export function phoneFieldTheme(config: ThemeConfig): ThemeConfig {
 /** The Ant components a finger works: their middle and large sizes are as tall as the tap target on a phone. */
 const PHONE_CONTROLS = ["Button", "Input", "InputNumber", "DatePicker", "Mentions", "Select", "Cascader", "TreeSelect", "Segmented", "Radio", "Pagination", "Dropdown", "Form"] as const;
 
+/** A day in a calendar on a phone, in pixels: seven columns leave no room for a taller tap target's width. */
+const PHONE_DAY = 44;
+
 /**
  * At phone width (under 600px) a control's middle and large sizes are at least `height`, the tokens' tap target. A
  * taller size a product set stays, and `size="small"` stays small. It is set on each control, not as Ant's own
@@ -62,7 +65,9 @@ export function phoneControlTheme(config: ThemeConfig, height: number): ThemeCon
   const design = antTheme.getDesignToken(config);
   const heights = { controlHeight: Math.max(height, design.controlHeight), controlHeightLG: Math.max(height, design.controlHeightLG) };
   // A date panel's time columns take their width from the large height (Ant's 1.4 of it); they keep the width they had.
-  const components = { ...config.components, DatePicker: { timeColumnWidth: design.controlHeightLG * 1.4, ...config.components?.DatePicker } };
+  // Its days and times are 44px tall: Ant puts one and a half paddingXXS above and below a day.
+  const day = Math.max(PHONE_DAY - design.paddingXXS * 3, design.controlHeightSM);
+  const components = { ...config.components, DatePicker: { timeColumnWidth: design.controlHeightLG * 1.4, cellHeight: day, timeCellHeight: PHONE_DAY, ...config.components?.DatePicker } };
   return { ...config, components: { ...components, ...Object.fromEntries(PHONE_CONTROLS.map((key) => [key, { ...heights, ...components[key] }])) } };
 }
 
@@ -98,6 +103,26 @@ const PAGER_BUTTONS = ["item", "prev", "next", "jump-prev", "jump-next"].map((pa
 export const PHONE_PAGER_CSS = `@media (max-width: 599px) {
   .ant-pagination:not(.ant-pagination-mini) { flex-wrap: wrap; gap: var(--q-space-2) var(--q-space-1); }
   ${PAGER_BUTTONS} { flex: 1 1 calc(var(--q-layout-tap-target) * 2 / 3); min-width: min-content; max-width: var(--q-layout-tap-target); margin-inline-end: 0; }
+}\n`;
+
+/**
+ * Ant draws a range's two months, and a date's time, beside the first month, which on a phone puts the first month past
+ * the screen's left edge. On a phone a range shows one month with the arrows of both, a time stands under its calendar,
+ * and a calendar takes the screen's width up to seven 44px days. Ant hides the first month's forward arrows inline, so
+ * showing them takes `!important`.
+ */
+const PANELS = ["date", "week", "month", "quarter", "year", "decade"].map((part) => `.ant-picker-dropdown .ant-picker-${part}-panel`).join(", ");
+export const PHONE_PICKER_CSS = `@media (max-width: 599px) {
+  ${PANELS} { width: min(${7 * PHONE_DAY + 36}px, calc(100vw - 2 * var(--q-space-4))); }
+  .ant-picker-dropdown-range .ant-picker-panels > :not(:first-child) { display: none; }
+  .ant-picker-dropdown-range .ant-picker-panels > :first-child :is(.ant-picker-header-next-btn, .ant-picker-header-super-next-btn) { visibility: visible !important; }
+  .ant-picker-dropdown .ant-picker-header > button { min-width: ${PHONE_DAY}px; }
+  .ant-picker-dropdown .ant-picker-datetime-panel { flex-direction: column; }
+  .ant-picker-dropdown .ant-picker-datetime-panel .ant-picker-time-panel { width: auto; border-inline-start: 0; border-top: 1px solid var(--q-color-line); }
+  .ant-picker-dropdown .ant-picker-datetime-panel .ant-picker-time-panel .ant-picker-header { display: none; }
+  .ant-picker-dropdown .ant-picker-datetime-panel .ant-picker-time-panel .ant-picker-content { height: ${3.5 * PHONE_DAY}px; }
+  .ant-picker-dropdown .ant-picker-datetime-panel .ant-picker-time-panel-column { flex: 1; }
+  .ant-picker-dropdown .ant-picker-ok.ant-btn { min-width: ${PHONE_DAY}px; height: ${PHONE_DAY}px; margin-block: var(--q-space-1); }
 }\n`;
 
 /**
@@ -204,6 +229,7 @@ export function ThemeProvider({ tokens = neutralTokens, children, target, langua
   }, [tokens, phone]);
   useQuarkStyle("phone-compact", useMemo(() => phoneCompactCss(theme), [theme]));
   useQuarkStyle("phone-pager", PHONE_PAGER_CSS);
+  useQuarkStyle("phone-picker", PHONE_PICKER_CSS);
   useQuarkStyle("form-help", FORM_HELP_CSS);
   useQuarkStyle("table-sorter", TABLE_SORTER_CSS);
   useQuarkStyle("busy", BUSY_CSS);
