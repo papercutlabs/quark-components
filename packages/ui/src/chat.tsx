@@ -110,6 +110,13 @@ button.qr-chat__file:focus-visible { outline: 2px solid var(--q-color-primary); 
 @media (max-width: 599px) { .qr-chat__file { min-height: var(--q-layout-tap-target); } .qr-chat__input { --qr-chat-input-size: max(16px, var(--q-size-body)); } }
 `;
 
+/**
+ * A person's messages carry a tint of the application's colour, so the two sides differ. The theme's own tint of a chosen
+ * item is held back until links read on it, which leaves none in some themes, and a person's message has no links.
+ * Inline for the same reason as the input's size.
+ */
+const PERSON = { content: { background: "color-mix(in srgb, var(--q-color-primary) 14%, var(--q-color-surface))" } };
+
 /** The width and height a picture on a message is given, so that nothing moves when it arrives. */
 const PICTURE = { width: 200, height: 150 };
 
@@ -329,6 +336,7 @@ export function Chat({ messages, working = false, agent, onSend, onOpenFile, onO
       key: m.key,
       role: m.from,
       placement: m.from === "person" ? "end" : "start",
+      styles: m.from === "person" ? PERSON : undefined,
       header: <By author={m.author} at={m.at} />,
       content: (
         <div className="qr-chat__body">
