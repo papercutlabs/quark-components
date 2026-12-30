@@ -1,7 +1,7 @@
 
 import { CalendarOutlined, HomeOutlined, InboxOutlined, SettingOutlined, UnorderedListOutlined } from "@ant-design/icons";
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { Button, Card, Col, Divider, Flex, Grid, Input, Layout, Menu, Row, Space, Statistic, Typography } from "antd";
+import { Button, Card, Col, Divider, Flex, Input, Layout, Row, Space, Statistic, Typography } from "antd";
 import { useState, type ReactNode } from "react";
 import { PageHeader } from "../page-header.js";
 import { Sidebar, type SidebarItem, type SidebarSection } from "../sidebar.js";
@@ -52,7 +52,6 @@ const SECTIONS: SidebarSection[] = [
   },
 ];
 const FOOTER: SidebarItem[] = [{ key: "settings", label: "Settings", icon: <SettingOutlined /> }];
-const TABS = SECTIONS[0]!.items.map((i) => ({ key: i.key, label: i.label }));
 
 const KPIS = [
   { title: "Waiting for your approval", value: "$4,797.35" },
@@ -76,49 +75,17 @@ function Kpis() {
 }
 
 
-const TABS_HEIGHT = "calc(var(--q-layout-tap-target) + env(safe-area-inset-bottom))";
-
 function AppFrame() {
-  const screens = Grid.useBreakpoint();
-  const phone = !screens.md;
   const [selected, setSelected] = useState("today");
   return (
-    <Layout style={{ minHeight: "100vh", ...(phone ? { ["--q-layout-bottom-tabs-height" as string]: TABS_HEIGHT } : {}) }}>
-      {phone ? null : <Sidebar brand="Office desk" sections={SECTIONS} footer={FOOTER} selectedKey={selected} onSelect={setSelected} />}
-      <Layout>
-        <Layout.Content style={{ background: "var(--q-color-ground)", minWidth: 0, paddingBottom: phone ? "var(--q-layout-bottom-tabs-height)" : undefined }}>
-          <Flex vertical gap="var(--q-space-4)" style={{ padding: "var(--q-space-4)" }}>
-            <PageHeader title="Today" actions={<Button type="primary">New booking</Button>} />
-            <Kpis />
-          </Flex>
-        </Layout.Content>
-        {phone ? (
-          <Layout.Footer
-            style={{
-              position: "fixed",
-              insetInline: 0,
-              bottom: 0,
-              zIndex: 10,
-              boxSizing: "border-box",
-              height: "var(--q-layout-bottom-tabs-height)",
-              padding: "0 0 env(safe-area-inset-bottom)",
-              background: "var(--q-color-surface)",
-              borderTop: "1px solid var(--q-color-line)",
-            }}
-          >
-            <nav aria-label="Main">
-              <Menu
-                mode="horizontal"
-                disabledOverflow
-                selectedKeys={[selected]}
-                onSelect={({ key }) => setSelected(key)}
-                items={TABS}
-                style={{ justifyContent: "space-around", borderBottom: 0, lineHeight: "calc(var(--q-layout-tap-target) - 1px)" }}
-              />
-            </nav>
-          </Layout.Footer>
-        ) : null}
-      </Layout>
+    <Layout style={{ minHeight: "100vh" }}>
+      <Sidebar brand="Office desk" sections={SECTIONS} footer={FOOTER} selectedKey={selected} onSelect={setSelected} />
+      <Layout.Content style={{ background: "var(--q-color-ground)", minWidth: 0 }}>
+        <Flex vertical gap="var(--q-space-4)" style={{ padding: "var(--q-space-4)" }}>
+          <PageHeader title="Today" actions={<Button type="primary">New booking</Button>} />
+          <Kpis />
+        </Flex>
+      </Layout.Content>
     </Layout>
   );
 }

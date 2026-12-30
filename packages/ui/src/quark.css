@@ -845,7 +845,7 @@ textarea.q-input {
   line-height: var(--q-control-line-ratio);
 }
 
-/* 15. Clickable rows (React: RowLink, RowControls, RowChevron, ClickableListItem; Ant's Table with
+/* 15. Clickable rows (React: RowLink, RowControls, RowChevron, ClickableList and its ClickableListItem; Ant's Table with
  rowClassName "q-clickable"). The row's first link is the one real link, its clickable area stretched over
  the whole row; the row itself has no click handler. The whole row highlights on hover, the row's own
  controls sit above the link's area and work on their own, and under 600px a chevron ends the row.
@@ -861,7 +861,7 @@ textarea.q-input {
   font-size: var(--q-size-body);
   line-height: var(--q-control-line-height);
 }
-.q-list > li.q-list__item:not(:last-child) {
+li.q-list__item:not(:last-child) {
   border-bottom: 1px solid var(--q-color-split);
 }
 .q-list__main {
@@ -1079,7 +1079,8 @@ li.q-clickable:hover,
  q-table-bar__line (search, the date range and the common filters as chips, "Filter", Clear) and the
  q-table-bar__count line directly above the table. A q-chip is one filter: its q-chip__value button opens
  the filter (with q-chip__text inside it, cut with "…" when too long) and, once the filter is set,
- q-chip--set and a q-chip__remove button. On a phone the set chips sit in a q-chips row that scrolls
+ q-chip--set and a q-chip__remove button. A filter that is only on or off is one <button> with q-chip and
+ q-chip--toggle, aria-pressed, and q-chip--set while on, its q-chip__text the label and count. On a phone the set chips sit in a q-chips row that scrolls
  sideways; give it data-more while more chips are past its right edge, and it fades there. The popovers
  and the phone's Filters panel are the app's own (a popover attribute or a dialog). */
 .q-table-bar {
@@ -1166,6 +1167,29 @@ li.q-clickable:hover,
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.q-chip--toggle {
+  position: relative;
+  align-items: center;
+  overflow: visible;
+  margin: 0;
+  padding: 0 var(--q-control-space-sm);
+  cursor: pointer;
+}
+.q-chip--toggle:hover:enabled {
+  background: color-mix(in srgb, var(--q-color-ink) 6%, transparent);
+}
+.q-chip--toggle.q-chip--set:hover:enabled {
+  background: var(--q-color-surface);
+}
+.q-chip--toggle:focus-visible {
+  outline: 2px solid var(--q-color-primary);
+  outline-offset: -2px;
+}
+.q-chip--toggle:disabled {
+  border-color: var(--q-color-line-disabled);
+  color: var(--q-color-muted);
+  cursor: not-allowed;
+}
 .q-chips {
   display: flex;
   gap: var(--q-space-2);
@@ -1183,6 +1207,15 @@ li.q-clickable:hover,
     flex: 1 1 auto;
     width: auto;
     min-width: 0;
+  }
+  .q-chips {
+    margin-block: calc((var(--q-control-height) - var(--q-layout-tap-target)) / 2);
+    padding-block: calc((var(--q-layout-tap-target) - var(--q-control-height)) / 2);
+  }
+  .q-chip--toggle::after {
+    content: "";
+    position: absolute;
+    inset: calc((var(--q-control-height) - var(--q-layout-tap-target)) / 2 - 1px) 0;
   }
 }
 .q-table-bar__count {
@@ -1204,7 +1237,9 @@ li.q-clickable:hover,
 /* 19. A table on a phone (React: RecordTable under 600px): one line per record. A q-phone-list is a <ul> of
  <li>, each holding one q-phone-row link to the record: the q-phone-row__primary field on the left (the
  name, cut with "…"), the q-phone-row__status (a q-status, dot and word) on the right, then the
- q-phone-row__chevron (inline SVG). To switch at 600px without script, put the <table> and the list in a
+ q-phone-row__chevron (inline SVG). A record that opens nothing is an <li> that is itself the q-phone-row, with
+ q-phone-row--plain and no chevron: its name shows in full, with a q-phone-row__detail under it, inside the
+ q-phone-row__primary. Records under one another set --q-depth on their row, 0 at the top. To switch at 600px without script, put the <table> and the list in a
  q-record-table: under 600px the table hides and the list shows. */
 .q-phone-list {
   margin: 0;
@@ -1221,13 +1256,14 @@ li.q-clickable:hover,
   box-sizing: border-box;
   min-height: var(--q-layout-tap-target);
   padding: 0 var(--q-space-1);
+  padding-inline-start: calc(var(--q-space-1) + var(--q-space-4) * var(--q-depth, 0));
   color: color-mix(in srgb, var(--q-color-ink) 88%, transparent);
   font-family: var(--q-font);
   font-size: var(--q-size-body);
   line-height: var(--q-control-line-height);
   text-decoration: none;
 }
-.q-phone-row:hover {
+.q-phone-row:any-link:hover {
   background: var(--q-color-ground);
   color: color-mix(in srgb, var(--q-color-ink) 88%, transparent);
 }
@@ -1252,6 +1288,19 @@ li.q-clickable:hover,
   display: inline-flex;
   flex: none;
   color: var(--q-color-muted);
+}
+.q-phone-row--plain {
+  align-items: flex-start;
+  padding-block: var(--q-space-3);
+}
+.q-phone-row--plain > .q-phone-row__primary {
+  overflow: visible;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.q-phone-row__detail {
+  color: var(--q-color-muted);
+  font-weight: var(--q-weight-regular);
 }
 .q-record-table > .q-phone-list {
   display: none;

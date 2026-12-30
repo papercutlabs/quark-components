@@ -54,7 +54,9 @@ const ROWS: Row[] = [
   { id: "J-1044", customer: "Riverside Civil", net: "9,300", status: "Weighed", tone: "success" },
 ];
 
-function Screen({ initial }: { initial: TableBarValues }) {
+const TO_APPROVE: TableBarFilter = { id: "mine", label: "Waiting on you", kind: "toggle", count: 20 };
+
+function Screen({ initial, filters = FILTERS }: { initial: TableBarValues; filters?: TableBarFilter[] }) {
   const [values, setValues] = useState<TableBarValues>(initial);
   const [search, setSearch] = useState("");
   const set = Object.keys(values).length;
@@ -75,7 +77,7 @@ function Screen({ initial }: { initial: TableBarValues }) {
       />
       <Flex vertical gap="var(--q-space-2)">
         <TableBar
-          filters={FILTERS}
+          filters={filters}
           values={values}
           onChange={setValues}
           search={search}
@@ -110,7 +112,7 @@ const meta: Meta<typeof TableBar> = {
     docs: {
       description: {
         component:
-          "What sits above a table , under the page's own PageHeader, which the app renders above it in a `q-page` or another gap parent: one filter line with search, the date range and the common filters as chips, \"Filter\" to add another as a chip, and Clear; and the count and totals directly above the table. Under 600px: search and \"Filters (n)\", which opens a panel with Apply, and the set filters as chips that scroll sideways, capped with \"…\", fading at the right edge, each showing its full value on a tap. A date-range filter takes its `presets` (default `DATE_PRESETS`, looking back; `FORWARD_DATE_PRESETS` looks ahead), and Custom opens From and To. Controlled: the app holds the values and the search. In quark.css: `q-table-bar`, `q-chip`, `q-chips`.",
+          "What sits above a table , under the page's own PageHeader, which the app renders above it in a `q-page` or another gap parent: one filter line with search, the date range and the common filters as chips, \"Filter\" to add another as a chip, and Clear; and the count and totals directly above the table. Under 600px: search and \"Filters (n)\", which opens a panel with Apply, and the set filters as chips that scroll sideways, capped with \"…\", fading at the right edge, each showing its full value on a tap. A date-range filter takes its `presets` (default `DATE_PRESETS`, looking back; `FORWARD_DATE_PRESETS` looks ahead), and Custom opens From and To. A `toggle` filter is on or off, such as \"Waiting on you (20)\": a chip that is always there and that one press turns on. Controlled: the app holds the values and the search. In quark.css: `q-table-bar`, `q-chip`, `q-chips`.",
       },
     },
   },
@@ -130,6 +132,27 @@ export const PhoneFourChips: Story = {
   name: "Phone: four chips, one long",
   globals: { viewport: { value: "phone390", isRotated: false } },
   render: () => <Screen initial={{ date: { preset: "this-month" }, customer: "harbourline", status: ["in-progress", "open"], driver: "sam" }} />,
+};
+
+/** A toggle filter, first on the line: one press turns it on and off, and it shows how many records it leaves. */
+export const Toggle: Story = {
+  name: "Desktop: a filter that is on or off",
+  globals: { viewport: { value: "desktop1440", isRotated: false } },
+  render: () => <Screen filters={[TO_APPROVE, ...FILTERS]} initial={{ mine: "on" }} />,
+};
+
+/** At 390 with no other filter: the toggle under the search, and no Filters button. */
+export const PhoneToggleOnly: Story = {
+  name: "Phone: only a filter that is on or off",
+  globals: { viewport: { value: "phone390", isRotated: false } },
+  render: () => <Screen filters={[TO_APPROVE]} initial={{}} />,
+};
+
+/** At 390 with others set: the toggle leads the chips. */
+export const PhoneToggleAndChips: Story = {
+  name: "Phone: an on or off filter and two chips",
+  globals: { viewport: { value: "phone390", isRotated: false } },
+  render: () => <Screen filters={[TO_APPROVE, ...FILTERS]} initial={{ mine: "on", customer: "harbourline", driver: "sam" }} />,
 };
 
 /** Nothing set: the date range and Customer wait as chips with their names, and there is nothing to Clear. */

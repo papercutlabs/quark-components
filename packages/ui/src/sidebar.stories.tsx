@@ -49,7 +49,7 @@ function AppFrame({ start }: { start: string }) {
   const [selected, setSelected] = useState(start);
   const name = useTokens().product?.name ?? "Example Works";
   return (
-    <Layout style={{ height: "100vh" }}>
+    <Layout style={{ minHeight: "100vh" }}>
       <Sidebar brand={name} sections={SECTIONS} footer={FOOTER} selectedKey={selected} onSelect={setSelected} />
       <Layout.Content style={{ background: "var(--q-color-ground)", minWidth: 0, overflow: "auto" }}>
         <Flex vertical gap="var(--q-space-4)" style={{ padding: "var(--q-space-5)" }}>
@@ -83,4 +83,17 @@ type Story = StoryObj<typeof Sidebar>;
 export const Neutral1440: Story = { name: "Neutral at 1440", globals: { ...AT.desktop, tokens: "neutral" }, render: () => <AppFrame start="jobs" /> };
 export const Pcl1440: Story = { name: "PcL house at 1440", globals: { ...AT.desktop, tokens: "pcl" }, render: () => <AppFrame start="jobs" /> };
 export const Synthetic1440: Story = { name: "Synthetic product at 1440", globals: { ...AT.desktop, tokens: "synthetic" }, render: () => <AppFrame start="jobs" /> };
+/** Under 600px: the items as tabs at the bottom of the screen; the group's pages, Settings and Log out are under More. */
+export const Phone390: Story = { name: "Bottom tabs at 390", globals: AT.phone, render: () => <AppFrame start="jobs" /> };
+export const PhoneMoreCurrent: Story = { name: "Bottom tabs at 390, a page under More", globals: AT.phone, render: () => <AppFrame start="customers" /> };
+export const PhoneMoreOpen: Story = {
+  name: "Bottom tabs at 390, More open",
+  globals: AT.phone,
+  render: () => <AppFrame start="customers" />,
+  play: async ({ canvas, userEvent }) => {
+    // On a wide screen it is the sidebar, which has no More.
+    const more = canvas.queryByRole("button", { name: "More" });
+    if (more) await userEvent.click(more);
+  },
+};
 export const GroupOpensWhenCurrent: Story = { name: "Group opens when current", render: () => <AppFrame start="customers" /> };

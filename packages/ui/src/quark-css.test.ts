@@ -52,9 +52,9 @@ describe("quark.css", () => {
       expect([...required].filter((v) => !(v in defined) && !v.startsWith("--q-lightbox-natural-")), name).toEqual([]);
     }
     // The bottom tabs' height is the app's, not the theme's: unset, it is 0 . The key colon is the page's
-    // own when it sets one; unset, it is the language's (":" or "：").
+    // own when it sets one; unset, it is the language's (":" or "："). A record's depth is its row's own; unset, it is 0.
     expect([...used].filter((v) => !required.has(v) && !Object.values(SETS).every((t) => v in cssVars(t))).sort()).toEqual(
-      ["--q-color-link", "--q-kv-colon", "--q-layout-bottom-tabs-height"],
+      ["--q-color-link", "--q-depth", "--q-kv-colon", "--q-layout-bottom-tabs-height"],
     );
     // The picture's own pixel size is quark-image.js's, set on the shown picture for q-lightbox--fill; until it is
     // set, the fill rule drops and the picture keeps its own size.

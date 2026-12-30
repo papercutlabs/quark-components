@@ -1,13 +1,12 @@
 "use client";
 
 import { RightOutlined } from "@ant-design/icons";
-import { List } from "antd";
-import type { AnchorHTMLAttributes, ComponentType, MouseEvent, ReactNode } from "react";
+import type { AnchorHTMLAttributes, ComponentType, HTMLAttributes, MouseEvent, ReactNode } from "react";
 import { useComponentStyles } from "./styles.js";
 
 /**
  * The class that makes a row clickable across its whole width: give it to Ant's Table as
- * `rowClassName={clickableRow}`. ClickableListItem sets it on a List row. The row itself gets no click
+ * `rowClassName={clickableRow}`. ClickableListItem sets it on its row. The row itself gets no click
  * handler: its first cell's RowLink is the one real link, and its clickable area is stretched over the row.
  */
 export const clickableRow = "qr-clickable";
@@ -78,21 +77,27 @@ export type ClickableListItemProps = {
   controls?: ReactNode;
 };
 
+/** A list of ClickableListItems, framed, with a line between them. */
+export function ClickableList({ className, ...list }: HTMLAttributes<HTMLUListElement>) {
+  useComponentStyles();
+  return <ul {...list} className={["qr-list", className].filter(Boolean).join(" ")} />;
+}
+
 /**
- * One row of an Ant List that opens a record: the link first, then its data and status, its own controls,
+ * One row of a ClickableList that opens a record: the link first, then its data and status, its own controls,
  * and at phone width a trailing chevron. Hovering highlights the whole row.
  */
 export function ClickableListItem({ link, meta, status, controls }: ClickableListItemProps) {
   useComponentStyles();
   return (
-    <List.Item className={clickableRow} style={{ gap: "var(--q-space-3)", minHeight: "var(--q-layout-tap-target)", flexWrap: "nowrap" }}>
-      <div style={{ flex: "1 1 auto", minWidth: 0 }}>
+    <li className={`qr-list__item ${clickableRow}`}>
+      <div className="qr-list__main">
         <div>{link}</div>
-        {meta ? <div style={{ color: "var(--q-color-muted)" }}>{meta}</div> : null}
+        {meta ? <div className="qr-list__meta">{meta}</div> : null}
       </div>
       {status}
       {controls ? <RowControls>{controls}</RowControls> : null}
       <RowChevron />
-    </List.Item>
+    </li>
   );
 }

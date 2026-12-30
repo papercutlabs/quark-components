@@ -1,6 +1,6 @@
 import { CalendarOutlined, SettingOutlined, TeamOutlined } from "@ant-design/icons";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { Button, List, Table } from "antd";
+import { Button, Table } from "antd";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -11,7 +11,7 @@ import { InfoButton } from "./info-button.js";
 import type { ManagedEntry, ManagedListRequest, ManagedListSource } from "./managed-list-contract.js";
 import { ManagedList } from "./managed-list.js";
 import { PageHeader } from "./page-header.js";
-import { ClickableListItem, clickableRow, RowControls, RowLink } from "./rows.js";
+import { ClickableList, ClickableListItem, clickableRow, RowControls, RowLink } from "./rows.js";
 import { SettingsRow, SettingsShell } from "./settings.js";
 import { Sidebar } from "./sidebar.js";
 import { StatusHeader } from "./status-header.js";
@@ -257,8 +257,21 @@ describe("clickable rows (Q18)", () => {
     expect(opened).toHaveBeenCalledTimes(1);
   });
 
+  it("draws a list of clickable rows with no Ant List, which warns that it is deprecated", () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { container } = inTheme(
+      <ClickableList aria-label="Jobs">
+        <ClickableListItem link={<RowLink href="#a">Job</RowLink>} meta="Site" />
+      </ClickableList>,
+    );
+    expect(container.querySelector("ul.qr-list > li.qr-clickable")?.textContent).toContain("Job");
+    expect(container.querySelector(".ant-list")).toBeNull();
+    expect(error.mock.calls.filter((c) => /List/.test(String(c[0])))).toEqual([]);
+    error.mockRestore();
+  });
+
   it("gives a list row the row class, its controls above the link, and a chevron hidden from screen readers", () => {
-    const { container } = inTheme(<List dataSource={[1]} renderItem={() => <ClickableListItem link={<RowLink href="#a">Job</RowLink>} controls={<Button aria-label="More actions">x</Button>} />} />);
+    const { container } = inTheme(<ClickableListItem link={<RowLink href="#a">Job</RowLink>} controls={<Button aria-label="More actions">x</Button>} />);
     expect(container.querySelector("li.qr-clickable")).not.toBeNull();
     expect(container.querySelector(".qr-row-chevron")?.getAttribute("aria-hidden")).toBe("true");
   });
@@ -274,7 +287,7 @@ describe("clickable rows (Q18)", () => {
     const blocks = (css: string) =>
       [...css.matchAll(/([^{}@]+)\{([^{}]*)\}/g)].map((m) => ({ selector: m[1]!.trim().replace(/\s+/g, " "), decls: m[2]!.split(";").map((d) => d.trim()).filter(Boolean) }));
     const theirs = blocks(quark);
-    const rowRules = blocks(COMPONENT_CSS).filter((b) => /qr-(clickable|row-)/.test(b.selector));
+    const rowRules = blocks(COMPONENT_CSS).filter((b) => /qr-(clickable|list|row-)/.test(b.selector));
     expect(rowRules.length).toBeGreaterThan(8);
     for (const rule of rowRules) {
       // The Table rule is written against Ant's own cell rule; quark.css writes the plain-table form.

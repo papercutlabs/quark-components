@@ -1,9 +1,9 @@
 import { MoreOutlined } from "@ant-design/icons";
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { App, Button, Dropdown, List, Table, type TableColumnsType } from "antd";
+import { App, Button, Dropdown, Table, type TableColumnsType } from "antd";
 import type { MouseEvent } from "react";
 import { usePhoneWidth } from "./media.js";
-import { ClickableListItem, clickableRow, RowChevron, RowControls, RowLink } from "./rows.js";
+import { ClickableList, ClickableListItem, clickableRow, RowChevron, RowControls, RowLink } from "./rows.js";
 import { StatusPill } from "./status-pill.js";
 
 const meta: Meta = {
@@ -12,7 +12,7 @@ const meta: Meta = {
     docs: {
       description: {
         component:
-          "The clickable-row pattern for Ant's Table and List . `RowLink` in the first cell is a real, keyboard-reachable link, styled as a link, whose clickable area is stretched over the whole row; `clickableRow` as the Table's `rowClassName` (or `ClickableListItem` for a List) makes the row its area and highlights the whole row on hover. A click that ends a text selection does not open the row. `RowControls` keeps the row's own controls, such as ⋯, working on their own; `RowChevron` ends the row under 600px. The row element gets no click handler. In quark.css: `q-row-link`, `q-clickable`, `q-row-control`, `q-row-chevron`.",
+          "The clickable-row pattern for Ant's Table and for ClickableList. `RowLink` in the first cell is a real, keyboard-reachable link, styled as a link, whose clickable area is stretched over the whole row; `clickableRow` as the Table's `rowClassName` (or `ClickableListItem` for a List) makes the row its area and highlights the whole row on hover. A click that ends a text selection does not open the row. `RowControls` keeps the row's own controls, such as ⋯, working on their own; `RowChevron` ends the row under 600px. The row element gets no click handler. In quark.css: `q-row-link`, `q-clickable`, `q-row-control`, `q-row-chevron`.",
       },
     },
   },
@@ -65,12 +65,11 @@ export const InATable: Story = { render: () => <JobsTable /> };
 function JobsList() {
   const open = useOpen();
   return (
-    <List
-      bordered
-      style={{ maxWidth: 480 }}
-      dataSource={JOBS}
-      renderItem={(j) => <ClickableListItem link={<RowLink href={`#${j.id}`} onClick={open(j)}>{j.work}</RowLink>} meta={j.site} status={<StatusPill tone={j.tone}>{j.status}</StatusPill>} controls={<Menu job={j} />} />}
-    />
+    <ClickableList style={{ maxWidth: 480 }}>
+      {JOBS.map((j) => (
+        <ClickableListItem key={j.id} link={<RowLink href={`#${j.id}`} onClick={open(j)}>{j.work}</RowLink>} meta={j.site} status={<StatusPill tone={j.tone}>{j.status}</StatusPill>} controls={<Menu job={j} />} />
+      ))}
+    </ClickableList>
   );
 }
 

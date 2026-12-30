@@ -23,6 +23,8 @@ export type QuarkMessages = {
   codeInput: string;
   /** Sidebar's accessible name. */
   sidebar: string;
+  /** Sidebar's last tab on a phone, and the title of the sheet it opens with the rest of the items. */
+  more: string;
   /** PageHeader's trail: the accessible name of its nav. */
   breadcrumb: string;
   /** useDoneButton's word when the app passes none: an action finished, the button still in its place. */
@@ -52,6 +54,8 @@ export type QuarkMessages = {
     filters: string;
     /** The phone's Filters button with set filters, such as "Filters (2)". */
     filtersCount: (count: number) => string;
+    /** A toggle filter with its count, such as "Waiting on you (20)". */
+    toggle: (label: string, count: number) => string;
     clear: string;
     apply: string;
     custom: string;
@@ -217,6 +221,7 @@ export const enMessages: QuarkMessages = {
   moreActions: "More actions",
   codeInput: "One-time code",
   sidebar: "Main",
+  more: "More",
   breadcrumb: "Breadcrumb",
   done: "Done",
   settings: {
@@ -241,6 +246,7 @@ export const enMessages: QuarkMessages = {
     filter: "Filter",
     filters: "Filters",
     filtersCount: (count) => `Filters (${count})`,
+    toggle: (label, count) => `${label} (${count})`,
     clear: "Clear",
     apply: "Apply",
     custom: "Custom",

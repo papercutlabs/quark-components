@@ -1,6 +1,6 @@
 {
   "name": "@pcl/quark-check",
-  "version": "0.2.4",
+  "version": "0.3.0",
   "license": "Apache-2.0",
   "description": "Rendered-screen checker with explicit configuration, rule severities, written exceptions and JSON reports.",
   "type": "module",

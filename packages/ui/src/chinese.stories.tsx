@@ -1,12 +1,12 @@
 import { CameraOutlined, CarOutlined } from "@ant-design/icons";
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { Button, Flex, List, Pagination, Tag } from "antd";
+import { Button, Flex, Pagination, Tag } from "antd";
 import { useState, type ReactNode } from "react";
 import { CodeInput } from "./code-input.js";
 import { PageHeader } from "./page-header.js";
 import { PhoneInput } from "./phone-input.js";
 import { RecordTable } from "./record-table.js";
-import { ClickableListItem, RowLink } from "./rows.js";
+import { ClickableList, ClickableListItem, RowLink } from "./rows.js";
 import { SettingsRow, SettingsShell } from "./settings.js";
 import { SetupChecks } from "./setup-checks.js";
 import { StatusHeader } from "./status-header.js";
@@ -49,7 +49,11 @@ function DriverDay({ stops, title, status, actions }: { stops: Stop[]; title: st
     <>
       <StatusHeader tone="neutral" icon={<CarOutlined />} title={status[0]} detail={status[1]} actions={<Button>{actions[0]}</Button>} />
       <PageHeader title={title} back={{ href: "#today" }} status={<StatusPill tone="progress">{stops[0]!.status.word}</StatusPill>} actions={<><Button icon={<CameraOutlined />}>{actions[1]}</Button><Button type="primary">{actions[0]}</Button></>} more={[{ key: "x", label: "x" }]} />
-      <List bordered dataSource={stops} renderItem={(s) => <ClickableListItem link={<RowLink href={`#${s.id}`}>{s.id}</RowLink>} meta={s.place} status={<StatusPill tone={s.status.tone}>{s.status.word}</StatusPill>} />} />
+      <ClickableList>
+        {stops.map((s) => (
+          <ClickableListItem key={s.id} link={<RowLink href={`#${s.id}`}>{s.id}</RowLink>} meta={s.place} status={<StatusPill tone={s.status.tone}>{s.status.word}</StatusPill>} />
+        ))}
+      </ClickableList>
     </>
   );
 }
