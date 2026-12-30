@@ -12,8 +12,8 @@ export type StatusPillProps = {
   children: ReactNode;
 };
 
-/** Ant Badge with a dot coloured by statusTone and children as its text. */
+/** Ant Badge with a dot coloured by statusTone and children as its text, the two always on one line. */
 export function StatusPill({ tone = "neutral", children }: StatusPillProps) {
   const tokens = useTokens();
-  return <Badge className="qr-status-pill" color={statusTone(tokens, tone)} text={children} />;
+  return <Badge className="qr-status-pill" color={statusTone(tokens, tone)} text={children} style={{ whiteSpace: "nowrap" }} />;
 }
