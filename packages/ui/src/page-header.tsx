@@ -40,6 +40,7 @@ export type PageHeaderProps = {
   /**
    * The page's own actions (buttons), in the supplied order. At phone width they move to a bar fixed at the bottom of the
    * screen, directly above the app's bottom tabs when the app sets `--q-layout-bottom-tabs-height` (see below).
+   * The bar is one line: at 320px it holds two with short names. Others go in `more`.
    */
   actions?: ReactNode;
   /** Secondary actions under a ⋯ menu at the end of the header. */

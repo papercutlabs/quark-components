@@ -111,6 +111,9 @@ function Section({ section, selectedKey, onSelect }: { section: SidebarSection; 
 /**
  * A 240px sidebar with sections, current-page selection, groups and footer items. Colours come from base.sidebar or the primary.
  *
+ * It is as tall as what it stands in. Beside the content in Ant's `<Layout style={{ minHeight: "100vh" }}>` it reaches the
+ * foot of the window on a short page too; with something above the layout, take that height off the 100vh.
+ *
  * Under 600px it is tabs fixed at the bottom of the screen: the items, at most five, with the rest, the groups' pages and
  * the footer under More. While the tabs show, `--q-layout-bottom-tabs-height` on `:root` holds their height, so PageHeader's
  * action bar sits above them, and the document has that much room at its end. An app that scrolls a pane of its own
