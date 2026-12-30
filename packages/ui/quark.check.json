@@ -75,6 +75,56 @@
           "state": "attached"
         }
       ]
+    },
+    {
+      "name": "checks-phone-fields--dates-range-open",
+      "path": "/iframe.html?id=checks-phone-fields--dates&viewMode=story",
+      "widths": [
+        320,
+        390
+      ],
+      "actions": [
+        {
+          "click": {
+            "css": "#covers-from",
+            "nth": 0
+          }
+        },
+        {
+          "click": {
+            "css": ".ant-picker-dropdown:not(.ant-picker-dropdown-hidden) .ant-picker-header-prev-btn",
+            "nth": 0
+          }
+        },
+        {
+          "click": {
+            "css": ".ant-picker-dropdown:not(.ant-picker-dropdown-hidden) .ant-picker-header-next-btn",
+            "nth": 0
+          }
+        }
+      ]
+    },
+    {
+      "name": "checks-phone-fields--dates-time-open",
+      "path": "/iframe.html?id=checks-phone-fields--dates&viewMode=story",
+      "widths": [
+        320,
+        390
+      ],
+      "actions": [
+        {
+          "click": {
+            "css": "#starts",
+            "nth": 0
+          }
+        },
+        {
+          "click": {
+            "css": ".ant-picker-dropdown:not(.ant-picker-dropdown-hidden) .ant-picker-header-prev-btn",
+            "nth": 0
+          }
+        }
+      ]
     }
   ]
 }

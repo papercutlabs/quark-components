@@ -41,4 +41,15 @@ function Fields() {
   );
 }
 
+/** On a phone a range shows one month, a time stands under its calendar, and all of either is on the screen. */
+export const Dates: StoryObj = {
+  render: () => (
+    <Flex vertical gap={12} style={{ maxWidth: 360 }}>
+      <DatePicker aria-label="Due" />
+      <DatePicker.RangePicker id={{ start: "covers-from", end: "covers-to" }} aria-label="Covers" />
+      <DatePicker showTime id="starts" aria-label="Starts" />
+    </Flex>
+  ),
+};
+
 export const Fields390And1440: StoryObj = { name: "Fields", render: () => <Fields /> };
