@@ -15,7 +15,7 @@
  * Measures every rule in opts.rules on the page. Returns { found: { rule: findings }, ruleMs: { rule: ms }, facts },
  * where facts is what the rules judged over the whole run read from this screen (across.mjs).
  */
-export function measure(opts) {
+export async function measure(opts) {
   // Each rule's block starts by asking on.has(its id), once, in order: the time from one ask to the next is that rule's.
   const want = new Set(opts.rules);
   const marks = [];
@@ -213,9 +213,12 @@ export function measure(opts) {
   }
 
 
+  // The elements a user types or picks a value in (field-16px and title-size).
+  const EDITABLE = "input, textarea, select, [contenteditable=''], [contenteditable=true]";
+  const SKIP = /^(checkbox|radio|range|color|file|submit|button|image|reset|hidden)$/;
+
   if (on.has("field-16px") && opts.phone) {
-    const SKIP = /^(checkbox|radio|range|color|file|submit|button|image|reset|hidden)$/;
-    for (const el of document.querySelectorAll("input, textarea, select, [contenteditable=''], [contenteditable=true]")) {
+    for (const el of document.querySelectorAll(EDITABLE)) {
       if (ignored(el) || (el.tagName === "INPUT" && SKIP.test(el.type)) || el.readOnly || el.disabled) continue;
       if (!vis(outerBox(el))) continue;
       const fs = px(getComputedStyle(el).fontSize);
@@ -1349,9 +1352,11 @@ export function measure(opts) {
   // and the page title) against Quark's default list, which warns, and the app's builderWords, which blocks. Data cells
   // and field values are not read.
   if (on.has("builder-words")) {
-    const DEFAULT = ["item", "items", "entered", "entity", "entities", "payload", "schema", "enum", "boolean", "endpoint", "metadata", "params", "arguments", "variation", "variant", "lorem", "ipsum", "dummy", "foo", "TODO", "TBD"];
+    const DEFAULT = ["item", "items", "entered", "entity", "entities", "payload", "schema", "enum", "boolean", "endpoint", "metadata", "params", "arguments", "variation", "variant", "lorem", "ipsum", "dummy", "TODO", "TBD"];
     const app = wordList(opts.builderWords ?? []);
     const quark = wordList(DEFAULT);
+    // Foo is also a surname, so it counts only as the placeholder is written, in lower case.
+    const placeholder = /(?<![\p{L}\p{N}])(foo)(?![\p{L}\p{N}])/u;
     const OWN = "h1, h2, h3, h4, h5, h6, [role=heading], th, [role=columnheader], button, a, [role=button], [role=link], label, .ant-form-item-label, [role=menuitem], [role=tab], .ant-tag, .ant-badge, .q-status, .q-pill, .ant-card-head-title, .ant-modal-title, .ant-drawer-title, legend, caption";
     const by = new Map();
     for (const t of texts()) {
@@ -1361,7 +1366,7 @@ export function measure(opts) {
     }
     const check = (el, text, where) => {
       const a = app && text.match(app);
-      const q = !a && quark && text.match(quark);
+      const q = !a && (text.match(quark) ?? text.match(placeholder));
       if (a) add("builder-words", el, `"${a[1]}" in ${where} is a builders' word on this app's builderWords list. Fix: use the users' word for it; if the users do use this word, take it off builderWords`);
       else if (q) add("builder-words", el, `"${q[1]}" in ${where} is a builders' word on Quark's default list. Fix: use the users' word for it; if the users do use this word, write an exception naming them`);
     };
@@ -1503,8 +1508,11 @@ export function measure(opts) {
     const body = Math.max(bodySize(), common);
     const TITLES = ".q-page-header, .qr-page-header, .ant-modal-title, .ant-drawer-title, .ant-popover-title, [role=dialog] :is(h1, h2, h3, [role=heading]):first-of-type";
     const seen = new Set();
+    // What a field draws beside its input, such as a select's chosen value, is part of the field (16px on phones).
+    const fields = new Set([...document.querySelectorAll(EDITABLE)].filter((el) => !SKIP.test(el.type)).map((el) => el.closest(WRAPPER)).filter(Boolean));
+    const inField = (el) => { const w = el.closest(WRAPPER); return !!w && fields.has(w); };
     for (const t of texts()) {
-      if (seen.has(t.el) || t.el.closest(`${FRAME}, ${TITLES}, svg`) || t.el.closest(FIELDS)) continue;
+      if (seen.has(t.el) || t.el.closest(`${FRAME}, ${TITLES}, svg`) || t.el.closest(FIELDS) || inField(t.el)) continue;
       seen.add(t.el);
       const size = px(style(t.el).fontSize);
       if (size <= body + 0.5) continue;
@@ -1854,17 +1862,25 @@ export function measure(opts) {
       return parts.join(" | ");
     };
     const chain = (e) => { const c = [e]; for (let i = 0, p = e.parentElement; i < 4 && p; i++, p = p.parentElement) c.push(p); return c; };
+    const turn = () => new Promise((done) => setTimeout(done, 0));
+    // Whether focusing el changes a ring on it or above it; null when it does not take focus.
+    const focusDraws = async (el, wait) => {
+      if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
+      if (wait) await turn();
+      const els = chain(el);
+      const before = els.map(sig);
+      el.focus({ focusVisible: true });
+      if (document.activeElement !== el) return null;
+      if (wait) await turn();
+      return els.map(sig).some((v, i) => v !== before[i]);
+    };
     const FOCUSABLE = "a[href], area[href], button, input:not([type=hidden]), select, textarea, summary, [tabindex], [contenteditable]";
     const bare = [];
     for (const el of [...document.body.querySelectorAll(FOCUSABLE)]) {
       if (el.tabIndex < 0 || el.disabled || !vis(el) || ignored(el)) continue;
-      if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
-      const els = chain(el);
-      const before = els.map(sig);
-      el.focus({ focusVisible: true });
-      if (document.activeElement !== el) continue;
-      const after = els.map(sig);
-      if (after.every((v, i) => v === before[i])) bare.push(el);
+      // A ring drawn by a class that a UI framework sets from the focus event (Ant's tabs and selects) is not there
+      // until the page has had a turn. Only an element that shows none at once is read again, with that turn.
+      if ((await focusDraws(el, false)) === false && (await focusDraws(el, true)) === false) bare.push(el);
     }
     if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
     freeze.remove();
