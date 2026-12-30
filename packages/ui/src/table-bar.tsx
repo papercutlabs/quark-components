@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarOutlined, CloseOutlined, DownOutlined, FilterOutlined, PlusOutlined, SearchOutlined } from "@ant-design/icons";
+import { CalendarOutlined, CloseOutlined, DownOutlined, SearchOutlined } from "@ant-design/icons";
 import { Button, Drawer, Dropdown, Flex, Form, Input, Popover, Radio, Select } from "antd";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useQuarkMessages } from "./language.js";
@@ -362,9 +362,11 @@ export function TableBar({ filters, values, onChange, search, onSearchChange, se
         <>
           <div className="qr-table-bar__line qr-table-bar__line--phone">
             {searchField}
-            <Button icon={<FilterOutlined aria-hidden />} aria-haspopup="dialog" onClick={() => setPanel({ ...values })}>
-              {active.length ? words.filtersCount(active.length) : words.filters}
-            </Button>
+            {filters.length ? (
+              <Button aria-haspopup="dialog" onClick={() => setPanel({ ...values })}>
+                {active.length ? words.filtersCount(active.length) : words.filters}
+              </Button>
+            ) : null}
           </div>
           {chipsShown.length ? (
             <div ref={chipRow} className="qr-chips" data-more={more ? "" : undefined}>
@@ -419,9 +421,7 @@ export function TableBar({ filters, values, onChange, search, onSearchChange, se
                 },
               }}
             >
-              <Button type="text" icon={<PlusOutlined aria-hidden />}>
-                {words.filter}
-              </Button>
+              <Button type="text">{words.filter}</Button>
             </Dropdown>
           ) : null}
           {anything ? (

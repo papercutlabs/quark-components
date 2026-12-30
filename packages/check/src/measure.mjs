@@ -287,6 +287,7 @@ export async function measure(opts) {
     const links = [...document.querySelectorAll("a[href], .ant-btn-link, .ant-btn-variant-link")].filter((el) => {
       if (!vis(el) || ignored(el) || el.closest(NOT_LINK) || !words(el.textContent)) return false;
       if (el.disabled || el.classList.contains("ant-btn-dangerous") || el.classList.contains("ant-btn-color-dangerous")) return false;
+      if (el instanceof SVGElement) return false; // a link in a drawing is a shape or its label, not a text link
       if (el.tagName === "A" && !el.matches(".ant-btn") && !/^inline/.test(getComputedStyle(el).display)) return false; // a block link is a row or a card, not a text link
       return true;
     });

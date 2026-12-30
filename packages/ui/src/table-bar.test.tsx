@@ -183,6 +183,13 @@ describe("TableBar on a phone", () => {
     expect(container.querySelector(".qr-chips .qr-chip__remove")).toBeNull();
   });
 
+  it("shows no Filters button when the app gives no filters", () => {
+    screenWidth(390);
+    render(<TableBar filters={[]} values={{}} onChange={() => {}} search="" onSearchChange={() => {}} searchPlaceholder="Search jobs" count="113 jobs" />);
+    expect(screen.getByRole("textbox", { name: "Search jobs" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Filters" })).toBeNull();
+  });
+
   it("caps each chip with an ellipsis, on one line, keeping the whole value as its name", () => {
     screenWidth(390);
     render(<Harness initial={four} />);

@@ -18,8 +18,6 @@ export const icon = {
   logout: svg("M868 732h-70.3c-4.8 0-9.3 2.1-12.3 5.8-7 8.5-14.5 16.7-22.4 24.5a353.84 353.84 0 01-112.7 75.9A352.8 352.8 0 01512.4 866c-47.9 0-94.3-9.4-137.9-27.8a353.84 353.84 0 01-112.7-75.9 353.28 353.28 0 01-76-112.5C167.3 606.2 158 559.9 158 512s9.4-94.2 27.8-137.8c17.8-42.1 43.4-80 76-112.5s70.5-58.1 112.7-75.9c43.6-18.4 90-27.8 137.9-27.8 47.9 0 94.3 9.3 137.9 27.8 42.2 17.8 80.1 43.4 112.7 75.9 7.9 7.9 15.3 16.1 22.4 24.5 3 3.7 7.6 5.8 12.3 5.8H868c6.3 0 10.2-7 6.7-12.3C798 160.5 663.8 81.6 511.3 82 271.7 82.6 79.6 277.1 82 516.4 84.4 751.9 276.2 942 512.4 942c152.1 0 285.7-78.8 362.3-197.7 3.4-5.3-.4-12.3-6.7-12.3zm88.9-226.3L815 393.7c-5.3-4.2-13-.4-13 6.3v76H488c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8h314v76c0 6.7 7.8 10.5 13 6.3l141.9-112a8 8 0 000-12.6z"),
   list: svg("M912 192H328c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8h584c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8zm0 284H328c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8h584c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8zm0 284H328c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8h584c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8zM104 228a56 56 0 10112 0 56 56 0 10-112 0zm0 284a56 56 0 10112 0 56 56 0 10-112 0zm0 284a56 56 0 10112 0 56 56 0 10-112 0z"),
   close: svg("M799.86 166.31c.02 0 .04.02.08.06l57.69 57.7c.04.03.05.05.06.08a.12.12 0 010 .06c0 .03-.02.05-.06.09L569.93 512l287.7 287.7c.04.04.05.06.06.09a.12.12 0 010 .07c0 .02-.02.04-.06.08l-57.7 57.69c-.03.04-.05.05-.07.06a.12.12 0 01-.07 0c-.03 0-.05-.02-.09-.06L512 569.93l-287.7 287.7c-.04.04-.06.05-.09.06a.12.12 0 01-.07 0c-.02 0-.04-.02-.08-.06l-57.69-57.7c-.04-.03-.05-.05-.06-.07a.12.12 0 010-.07c0-.03.02-.05.06-.09L454.07 512l-287.7-287.7c-.04-.04-.05-.06-.06-.09a.12.12 0 010-.07c0-.02.02-.04.06-.08l57.7-57.69c.03-.04.05-.05.07-.06a.12.12 0 01.07 0c.03 0 .05.02.09.06L512 454.07l287.7-287.7c.04-.04.06-.05.09-.06a.12.12 0 01.07 0z"),
-  plus: svg("M482 152h60q8 0 8 8v704q0 8-8 8h-60q-8 0-8-8V160q0-8 8-8zM192 474h672q8 0 8 8v60q0 8-8 8H160q-8 0-8-8v-60q0-8 8-8z"),
-  filter: svg("M880.1 154H143.9c-24.5 0-39.8 26.7-27.5 48L349 597.4V838c0 17.7 14.2 32 31.8 32h262.4c17.6 0 31.8-14.3 31.8-32V597.4L907.7 202c12.2-21.3-3.1-48-27.6-48zM603.4 798H420.6V642h182.9v156zm9.6-236.6l-9.5 16.6h-183l-9.5-16.6L212.7 226h598.6L613 561.4z"),
 };
 
 export const markup = {
@@ -230,7 +228,7 @@ export const markup = {
     <input class="q-input q-table-bar__search" type="search" aria-label="Search jobs" placeholder="Search jobs">
     <span class="q-chip"><button class="q-chip__value" type="button" aria-haspopup="dialog">${icon.calendar}<span class="q-chip__text">Date</span>${icon.down}</button></span>
     <span class="q-chip q-chip--set"><button class="q-chip__value" type="button" aria-haspopup="dialog"><span class="q-chip__text">Customer: Harbourline Builders Group</span></button><button class="q-chip__remove" type="button" aria-label="Remove Customer">${icon.close}</button></span>
-    <button class="q-button q-button--quiet" type="button">${icon.plus}Filter</button>
+    <button class="q-button q-button--quiet" type="button">Filter</button>
     <button class="q-button q-button--link" type="button">Clear</button>
   </div>
   <p class="q-table-bar__count" role="status"><span class="q-table-bar__number">113 jobs</span> <span class="q-table-bar__total">1,511,703 kg</span></p>
@@ -238,7 +236,7 @@ export const markup = {
   tableBarPhone: `<div class="q-table-bar">
   <div class="q-table-bar__line q-table-bar__line--phone">
     <input class="q-input q-table-bar__search" type="search" aria-label="Search jobs" placeholder="Search jobs">
-    <button class="q-button" type="button" aria-haspopup="dialog">${icon.filter}Filters (3)</button>
+    <button class="q-button" type="button" aria-haspopup="dialog">Filters (3)</button>
   </div>
   <div class="q-chips" data-more>
     <span class="q-chip q-chip--set"><button class="q-chip__value" type="button">${icon.calendar}<span class="q-chip__text">Date: This month</span></button></span>
