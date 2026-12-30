@@ -135,6 +135,15 @@ export const zhMessages: QuarkMessages = {
     flags: "标记",
   },
   roleGate: "此操作需要可修改记录的角色。您仍可查看此处的内容。",
+  chat: {
+    messages: "消息",
+    agent: "智能助手",
+    working: "处理中…",
+    message: "消息",
+    attach: "添加附件",
+    send: "发送",
+    remove: (name) => `移除 ${name}`,
+  },
   history: {
     title: "变更历史",
     recordTitle: "历史记录",

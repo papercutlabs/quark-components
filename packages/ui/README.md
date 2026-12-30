@@ -4,7 +4,9 @@ React components and plain CSS controls. The default theme is neutral. Wrap Reac
 
 The main entry exports phone inputs and validation, CodeInput, ThemeProvider, BrandMark, ActionLink, useDoneButton, InfoButton, StatusPill, PageHeader, StatusHeader, row links, Sidebar, settings controls, SetupChecks, ManagedList, TableBar, Image, PickOrAdd, RepeatableRows, SummaryRow and RecordTable. Generated TypeScript declarations retain each component's props and defaults. Storybook provides interactive demonstrations and prop controls.
 
-Subpaths are `./phone`, `./tokens`, `./messages`, `./zh`, `./neutral.css`, `./pcl.css`, `./quark.css`, `./quark-image.js`, `./tokens/neutral.json`, `./tokens/pcl.json` and `./package.json`.
+`Chat` has an entry of its own, `@pcl/quark-ui/chat`, because it alone needs `@ant-design/x`, `react-markdown` and `remark-gfm`. An application without a chat installs none of them, and its script does not grow.
+
+Subpaths are `./chat`, `./phone`, `./tokens`, `./messages`, `./zh`, `./neutral.css`, `./pcl.css`, `./quark.css`, `./quark-image.js`, `./tokens/neutral.json`, `./tokens/pcl.json` and `./package.json`.
 
 Browser observation is outside this component package. It has no `./observe` export or infrastructure dependency.
 
