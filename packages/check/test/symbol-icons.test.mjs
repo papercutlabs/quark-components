@@ -1,4 +1,4 @@
-// An angle quotation mark that is a control's whole text is a typed arrow; the same mark quoting words is not.
+// An angle quotation mark alone in a control with no words is a typed arrow, even beside a count; the same mark quoting words is not.
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { test } from "node:test";
@@ -11,6 +11,7 @@ const page = (body) => `<!doctype html><html lang="en"><head><meta charset="utf-
 const pages = {
   "/arrow-button": page('<button type="button" aria-label="Next">›</button>'),
   "/arrow-link": page('<a href="#p2" aria-label="Last page"><span> » </span></a>'),
+  "/arrow-beside-count": page('<div role="button" tabindex="0" aria-label="Unread chats"><span>›</span><span>3</span></div>'),
   "/quoted": page("<p>The sign says « Ouvert ».</p><button type=\"button\">Search ‹Open›</button>"),
 };
 
@@ -28,6 +29,7 @@ test("symbol-icons flags an angle mark standing alone in a control and not one t
     const verdict = (screen) => buildReport(config, results).verdicts.find((v) => v.screen === screen && v.rule === "symbol-icons").verdict;
     assert.equal(verdict("arrow-button"), "fail");
     assert.equal(verdict("arrow-link"), "fail");
+    assert.equal(verdict("arrow-beside-count"), "fail");
     assert.equal(verdict("quoted"), "pass");
   } finally {
     server.close();

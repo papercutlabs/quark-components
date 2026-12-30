@@ -419,14 +419,16 @@ export function measure(opts) {
   if (on.has("symbol-icons")) {
     const SYMBOL = /[\p{Extended_Pictographic}\p{So}←-⇿✀-➿■-◿⋮⋯]/u;
     const ALLOWED = new Set(["©", "®", "™", "°", "℃", "℉", "№"]);
-    // Angle quotation marks quote words in several languages, so they count only as a control's whole text.
+    // Angle quotation marks quote words in several languages, so they count only alone in a control with no words.
     const ANGLES = /^[‹›«»]+$/;
+    const LETTER = /\p{L}/u;
     const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
     for (let n = walker.nextNode(); n; n = walker.nextNode()) {
       const el = n.parentElement;
       if (!el || el.closest("script, style, svg, code, pre, kbd") || ignored(el) || !vis(el)) continue;
       const alone = n.textContent.trim();
-      const m = ANGLES.test(alone) && el.closest("a, button, [role=button]")?.textContent.trim() === alone ? alone : [...n.textContent].find((ch) => SYMBOL.test(ch) && !ALLOWED.has(ch));
+      const control = el.closest("a, button, [role=button]");
+      const m = ANGLES.test(alone) && control && !LETTER.test(control.textContent) ? alone : [...n.textContent].find((ch) => SYMBOL.test(ch) && !ALLOWED.has(ch));
       if (m) add("symbol-icons", el, `"${m}" in "${words(n.textContent).slice(0, 30)}"`);
     }
   }
