@@ -672,7 +672,8 @@ textarea.q-input {
 }
 
 /* 13. Page header (React: PageHeader): Back, the title and its status, and the page's own actions at the top
- of the content. Under 600px the actions become a bar fixed at the bottom of the screen. With bottom tabs, the
+ of the content. Under 600px the actions become a bar fixed at the bottom of the screen, and its buttons share
+ the bar's width (an icon-only button keeps its size). With bottom tabs, the
  app's tab bar is fixed at the very bottom and the app sets --q-layout-bottom-tabs-height to its height (on
  :root, or an element holding the page and the tabs): the bar then sits directly above the tabs, both visible,
  and leaves the phone's safe area to the tabs. The app leaves room at the end of the page for its tabs. */
@@ -716,6 +717,10 @@ textarea.q-input {
     padding: var(--q-space-3) var(--q-space-4) calc(var(--q-space-3) + max(0px, env(safe-area-inset-bottom) - var(--q-layout-bottom-tabs-height, 0px)));
     border-top: 1px solid var(--q-color-line);
     background: var(--q-color-surface);
+  }
+  .q-page-header__actions :is(.q-button:not(.q-button--icon), :has(.q-button:not(.q-button--icon))) {
+    flex: 1 1 var(--q-layout-tap-target);
+    width: 100%;
   }
 }
 /* The trail, on a page three or more levels deep, in place of Back: a

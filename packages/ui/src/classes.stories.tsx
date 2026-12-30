@@ -82,7 +82,7 @@ export const FieldWithAButton = column(markup.compact);
 /** `q-status`: the status of one item, a dot and a word, as Ant's Badge draws it. The dot is a `q-status__dot`, neutral by default or `--progress`, `--success`, `--warning`, `--danger`. */
 export const StatusWithDot = html(markup.statusDot, markup.statusDotTones);
 
-/** `q-page-header`: `q-page-header__heading` holds the `<h1 class="q-page-header__title">` and its status; `q-page-header__actions` holds the page's own actions, which under 600px become a bar fixed at the bottom of the screen. */
+/** `q-page-header`: `q-page-header__heading` holds the `<h1 class="q-page-header__title">` and its status; `q-page-header__actions` holds the page's own actions, which under 600px become a bar fixed at the bottom of the screen, its buttons sharing the width. */
 export const PageHeader = column(markup.pageHeader);
 
 /** `q-page-header__trail`, on a page three or more levels deep, in place of Back: a `<nav aria-label="Breadcrumb">` first in the header holding an `<ol class="q-page-header__trail-list">` of the levels above the page, each a `q-page-header__trail-step` with a `q-page-header__trail-link` in the link colour. Each step after the first starts with a muted `q-page-header__trail-separator` ("/", `aria-hidden`). The page itself is the title, not a step. Every link holds a `q-page-header__trail-chevron` (inline SVG, `aria-hidden`) and its words in `q-page-header__trail-label`: under 600px only the last step shows, its chevron before it, on one line cut with "…". */

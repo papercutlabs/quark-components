@@ -278,6 +278,15 @@ export const PAGE_HEADER_TRAIL_CSS = `
 }
 `;
 
+/**
+ * PageHeader's phone action bar: its buttons share the bar's width, one inside a wrapper (a Tooltip's span, a Space, an
+ * Upload) too. An icon-only button keeps its size. All start from one width, wider than a button's own padding, so that
+ * a bare button and a wrapped one come out equal. The same as quark.css's rule for q-page-header__actions under 600px.
+ */
+export const PAGE_HEADER_BAR_CSS = `
+.qr-page-header__actions--bar :is(.ant-btn:not(.ant-btn-icon-only), :has(.ant-btn:not(.ant-btn-icon-only))) { flex: 1 1 var(--q-layout-tap-target); width: 100%; }
+`;
+
 export const COMPONENT_CSS = `
 .qr-status-header { box-shadow: inset 0 1px 0 color-mix(in srgb, var(--q-on-block) 40%, transparent); }
 .qr-status-header--under-status-bar { box-shadow: none; }
@@ -543,7 +552,7 @@ li.qr-clickable:hover, .qr-clickable:hover > td { background: var(--q-color-grou
   outline: 2px solid var(--q-color-primary);
   outline-offset: -2px;
 }
-${PAGE_HEADER_TRAIL_CSS}${DONE_CSS}${TABLE_BAR_CSS}${SUMMARY_ROW_CSS}${PICK_OR_ADD_CSS}${REPEATABLE_ROWS_CSS}${PHONE_LIST_CSS}${SETUP_CHECKS_CSS}${IMAGE_CSS}${IMAGE_PREVIEW_CSS}`;
+${PAGE_HEADER_TRAIL_CSS}${PAGE_HEADER_BAR_CSS}${DONE_CSS}${TABLE_BAR_CSS}${SUMMARY_ROW_CSS}${PICK_OR_ADD_CSS}${REPEATABLE_ROWS_CSS}${PHONE_LIST_CSS}${SETUP_CHECKS_CSS}${IMAGE_CSS}${IMAGE_PREVIEW_CSS}`;
 
 const injected = new Map<string, HTMLStyleElement>();
 
