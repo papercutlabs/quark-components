@@ -12,7 +12,7 @@ const meta: Meta<typeof PageHeader> = {
     docs: {
       description: {
         component:
-          "The top of a page's content : Back, or on a page three or more levels deep the trail of the levels above it (`trail`, in place of Back; under 600px only its last step, with a back chevron), the title as the page's h1, its status, and the page's own actions on the right, with secondary actions under ⋯. Under 600px the actions become a bar fixed at the bottom of the screen, as the conversion table gives. With bottom tabs the bar sits directly above them, both visible, when the app's tab bar sets `--q-layout-bottom-tabs-height` . In quark.css: `q-page-header`, with `q-page-header__trail`.",
+          "The top of a page's content : Back, or on a page three or more levels deep the trail of the levels above it (`trail`, in place of Back; under 600px only its last step, with a back chevron), the title as the page's h1, its status, and the page's own actions on the right, with secondary actions under ⋯. Under 600px the actions become a bar fixed at the bottom of the screen, its buttons sharing the width, as the conversion table gives. With bottom tabs the bar sits directly above them, both visible, when the app's tab bar sets `--q-layout-bottom-tabs-height` . In quark.css: `q-page-header`, with `q-page-header__trail`.",
       },
     },
   },
