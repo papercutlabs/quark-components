@@ -37,7 +37,7 @@ export function unlayeredAntSelectors(doc: Document): string[] {
 
 /**
  * The development warning for styles outside the layer. Only Ant's icon base style (`.anticon`) is the known
- * case with a known fix: an Ant ConfigProvider above ThemeProvider. Any other unlayered selector from the
+ * case with known fixes: a second copy of @ant-design/cssinjs, or an Ant ConfigProvider above ThemeProvider. Any other unlayered selector from the
  * style engine gets a neutral message, since its cause (another library, or a StyleProvider without `layer`)
  * is not Quark's to name.
  */
@@ -47,7 +47,9 @@ export function unlayeredAntWarning(selectors: string[]): string {
     return (
       `@pcl/quark-ui ThemeProvider: Ant Design wrote its icon style outside @layer antd (${icons.length} selector(s): ${icons.slice(0, 3).join(", ")}). ` +
       "It beats Ant's own layered rules, so icons in selects, buttons and menus shift by 1 to 2px. " +
-      "The cause is an Ant ConfigProvider above ThemeProvider: it sits outside ThemeProvider's StyleProvider layer, so Ant writes its icon style for it unlayered. " +
+      "There are two causes. First, two copies of @ant-design/cssinjs: Ant's icon style comes from a copy that ThemeProvider's StyleProvider does not reach. " +
+      "`npm ls @ant-design/cssinjs` then shows two versions. Fix: run `npm uninstall @ant-design/cssinjs && npm dedupe`, so that only antd says which version is installed. " +
+      "Second, an Ant ConfigProvider above ThemeProvider: it sits outside ThemeProvider's StyleProvider layer, so Ant writes its icon style for it unlayered. " +
       "Fix: pass the locale (and renderEmpty) through ThemeProvider and remove the outer ConfigProvider, or move that ConfigProvider inside ThemeProvider; " +
       "if it must stay above, wrap the app root in <StyleProvider layer> from @ant-design/cssinjs."
     );

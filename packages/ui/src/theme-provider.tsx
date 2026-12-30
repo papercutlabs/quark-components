@@ -180,8 +180,8 @@ export function ThemeProvider({ tokens = neutralTokens, children, target, langua
   useQuarkStyle("table-sorter", TABLE_SORTER_CSS);
   useQuarkStyle("busy", BUSY_CSS);
   useEffect(() => {
-    // Development only: an Ant ConfigProvider above ThemeProvider writes Ant's icon style outside the layer.
-    // Quark cannot reach a provider above it, so it names the fix (README, "Cascade layers").
+    // Development only: an Ant ConfigProvider above ThemeProvider, or a second copy of @ant-design/cssinjs, writes
+    // Ant's icon style outside the layer. Quark cannot reach either, so it names the fix (README, "Cascade layers").
     if (warnedUnlayered || typeof document === "undefined" || !isDevelopment()) return;
     const selectors = unlayeredAntSelectors(document);
     if (!selectors.length) return;
