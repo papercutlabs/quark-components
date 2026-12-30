@@ -289,6 +289,8 @@ export async function run(config, { only, shard, appUrl, screenshots, log = () =
           }
           let measured;
           timings.measure = await phase("measure", async () => {
+            // After a click Chrome draws no keyboard ring on what a script focuses, until a key is pressed.
+            if (config.levels["focus-ring"]) await page.keyboard.press("Shift");
             measured = await page.evaluate(measure, {
               rules: Object.keys(config.levels),
               phone,
