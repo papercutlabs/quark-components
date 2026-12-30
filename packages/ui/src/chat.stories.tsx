@@ -44,7 +44,7 @@ const meta: Meta<typeof Chat> = {
     docs: {
       description: {
         component:
-          "A person's conversation with an agent: the messages as bubbles, and an input that takes text, attached and dropped files, and pasted pictures. Import it from `@pcl/quark-ui/chat`, and install `@ant-design/x`, `react-markdown` and `remark-gfm` beside it; no other part of Quark needs them. An agent's text is markdown, a person's shows as typed. It fills the height it is given, and it fetches and keeps nothing: the app passes `messages` in, and gets the text and the files in `onSend`. Both stay in the input until `onSend` resolves, and stay after it when it resolves to `false`; the app then says why. Enter sends, and Shift and Enter start a new line. A picture address inside an answer is never loaded: it shows as a link, and a picture the agent means to show is a file on its message. The app's own controls for an answer go in that message's `controls`.",
+          "A person's conversation with an agent: their messages as bubbles, its answers as plain text, and an input that takes text, attached and dropped files, and pasted pictures. Import it from `@pcl/quark-ui/chat`, and install `@ant-design/x`, `react-markdown` and `remark-gfm` beside it; no other part of Quark needs them. An agent's text is markdown, a person's shows as typed. It fills the height it is given, and it fetches and keeps nothing: the app passes `messages` in, and gets the text and the files in `onSend`. Both stay in the input until `onSend` resolves, and stay after it when it resolves to `false`; the app then says why. Enter sends, and Shift and Enter start a new line. `![caption](key)` in an answer shows the picture among that message's own files that has that key, there. No other picture address is ever loaded: it shows as a link. An answer still being written is a message with its text so far. The app's own content goes above an answer in that message's `work`, under any message in its `controls`, and in `empty` before the first message. Give `onStop` while the agent can be stopped.",
       },
     },
   },
@@ -87,7 +87,58 @@ export const Phone: Story = { name: "On a phone", globals: { viewport: { value: 
 
 export const Working: Story = { name: "The agent is working", render: () => <Conversation working start={MESSAGES.slice(2)} /> };
 
-export const Empty: Story = { name: "Before the first message", render: () => <Conversation start={[]} placeholder="Ask about a job" /> };
+export const Running: Story = {
+  name: "An answer being written, with the agent's steps and a question that waits",
+  render: () => (
+    <Conversation
+      onStop={() => undefined}
+      start={[
+        { key: "1", from: "person", author: "Mei Tan", at: "2026-03-02T09:04:00", text: "Why did J-1041 miss its slot?" },
+        {
+          key: "2",
+          from: "agent",
+          author: "Dispatch agent",
+          work: (
+            <ol style={{ margin: 0, paddingInlineStart: 24 }}>
+              <li>Read the job’s history: done</li>
+              <li>Compare the lorry’s route: under way</li>
+              <li>Check the yard’s opening hours</li>
+            </ol>
+          ),
+          text: "The lorry left the depot at 07:10, forty minutes after its slot. The",
+        },
+        { key: "3", from: "person", author: "Ravi Kumar", at: "2026-03-02T09:05:00", text: "Was the gate open?", controls: "Waiting for the answer above" },
+      ]}
+    />
+  ),
+};
+
+export const Pictures: Story = {
+  name: "Pictures where the answer speaks of them",
+  render: () => (
+    <Conversation
+      start={[
+        {
+          key: "1",
+          from: "agent",
+          author: "Dispatch agent",
+          at: "2026-03-02T09:05:00",
+          text: "The left bay is still full:\n\n![The left bay, from this morning's photo](bay)\n\nThe gate camera shows the same:\n\n![The gate at 08:00](gate)\n\nMove J-1044 to the right bay.",
+          files: [
+            { key: "bay", name: "bay.png", image: true, src: YARD, width: 400, height: 300, original: { key: "yard", name: "yard.png", image: true } },
+            { key: "gate", name: "gate.png", image: true, failed: true },
+            { key: "list", name: "bays.csv", bytes: 2_100 },
+          ],
+        },
+      ]}
+    />
+  ),
+};
+
+export const Empty: Story = {
+  name: "Before the first message",
+  render: () => <Conversation start={[]} placeholder="Ask about a job" empty={<Button>Check today’s jobs</Button>} />,
+};
 
 export const Controls: Story = {
   name: "The app's own controls under an answer",

@@ -183,6 +183,12 @@ export type QuarkMessages = {
     /** The button that picks files. */
     attach: string;
     send: string;
+    /** The button that stops the agent. */
+    stop: string;
+    /** What a screen reader says for a caption that opens the picture's original. It holds the caption's words. */
+    original: (caption: string) => string;
+    /** In the place of a picture that could not be loaded. */
+    failed: string;
     /** An attached file's remove button, such as "Remove list.pdf". */
     remove: (name: string) => string;
   };
@@ -367,6 +373,9 @@ export const enMessages: QuarkMessages = {
     message: "Message",
     attach: "Attach files",
     send: "Send",
+    stop: "Stop",
+    original: (caption) => `Open the original: ${caption}`,
+    failed: "This picture could not be loaded",
     remove: (name) => `Remove ${name}`,
   },
   history: {

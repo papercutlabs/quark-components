@@ -1,4 +1,4 @@
-import { act, fireEvent, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { vi } from "vitest";
 import { Chat, type ChatMessage, type ChatProps } from "./chat.js";
@@ -110,6 +110,43 @@ describe("Chat", () => {
     show({ messages: [{ ...answer("Here"), files: [{ key: "p", name: "yard.png", image: true, note: "Yard folder" }] }] });
     expect(screen.getByRole("img", { name: "yard.png" })).toBeInTheDocument();
     expect(screen.getByText("Yard folder")).toBeInTheDocument();
+  });
+
+  it("shows a message's own picture where the answer names it, once, and its caption opens the original", async () => {
+    const original = { key: "whole", name: "whole.png", image: true };
+    const onOpenFile = vi.fn();
+    show({
+      onOpenFile,
+      messages: [{ ...answer("Before\n\n![The left bay](bay)\n\nAfter"), files: [{ key: "bay", name: "bay.png", image: true, src: "blob:bay", original }, { key: "other", name: "other.png", image: true, src: "blob:other" }] }],
+    });
+    expect(within(screen.getByRole("log")).getAllByRole("img").map((i) => i.getAttribute("alt"))).toEqual(["The left bay", "other.png"]);
+    expect(document.querySelector(".qr-chat__md")).toContainElement(screen.getByRole("img", { name: "The left bay" }));
+    await userEvent.click(screen.getByRole("button", { name: "Open the original: The left bay" }));
+    expect(onOpenFile).toHaveBeenCalledExactlyOnceWith(original);
+  });
+
+  it("says which picture could not be loaded, and shows a key that names no file as its caption alone", () => {
+    show({ messages: [{ ...answer("![The gate](gate) and ![The roof](P9)"), files: [{ key: "gate", name: "gate.png", image: true, failed: true }] }] });
+    expect(document.querySelector(".qr-chat__md")).toHaveTextContent(/^This picture could not be loadedThe gate and The roof$/);
+    expect(screen.queryByRole("link")).toBeNull();
+  });
+
+  it("stops the agent from its button and from Esc in the input, and only while it can be stopped", async () => {
+    const onStop = vi.fn();
+    const { input } = show({ onStop });
+    await userEvent.click(screen.getByRole("button", { name: "Stop" }));
+    expect(input).toHaveFocus();
+    await userEvent.keyboard("{Escape}");
+    expect(onStop).toHaveBeenCalledTimes(2);
+  });
+
+  it("shows the app's own content above an answer, under a message, and before the first message", () => {
+    const { unmount } = renderUi(<Chat messages={[{ ...answer(""), work: "Reading" }, { key: "q", from: "person", author: "Sam", text: "And this?", controls: "Waiting" }]} onSend={async () => undefined} />);
+    expect(screen.getByRole("log")).toHaveTextContent(/^AgentReadingSamAnd this\?Waiting$/);
+    unmount();
+    show({ empty: "Ask about a job" });
+    expect(screen.getByRole("log")).toHaveTextContent(/^Ask about a job$/);
+    expect(screen.queryByRole("button", { name: "Stop" })).toBeNull();
   });
 
   it("says that the agent is working only while it is", () => {
