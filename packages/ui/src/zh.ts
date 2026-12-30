@@ -142,6 +142,9 @@ export const zhMessages: QuarkMessages = {
     message: "消息",
     attach: "添加附件",
     send: "发送",
+    stop: "停止",
+    original: (caption) => `打开原图：${caption}`,
+    failed: "这张图片无法加载",
     remove: (name) => `移除 ${name}`,
   },
   history: {

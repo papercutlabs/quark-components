@@ -16,12 +16,19 @@ export type ChatFile = {
   name: string;
   /** Its size in bytes, shown after the name. A picture's is not shown. */
   bytes?: number;
-  /** A picture, shown as one. Its place is kept while `src` is not known yet. */
+  /** A picture, shown as one. Its place is kept while `src` is not known yet, until `failed`. */
   image?: boolean;
   /** A picture's address. */
   src?: string;
   /** A few words about the file, such as where the agent read it. */
   note?: string;
+  /** A picture's own size in pixels. An answer that shows it keeps its place until it arrives. */
+  width?: number;
+  height?: number;
+  /** A picture that could not be loaded. Its place says so. */
+  failed?: boolean;
+  /** What a picture in an answer was made from, such as the whole screenshot. Its caption opens it through `onOpenFile`. */
+  original?: ChatFile;
 };
 
 export type ChatMessage = {
@@ -32,16 +39,25 @@ export type ChatMessage = {
   author: string;
   /** When it was sent: an ISO 8601 time, or milliseconds. */
   at?: string | number;
+  /**
+   * An answer still being written is its text so far. `![caption](key)` in an agent's text shows the picture among this
+   * message's files that has that key there, and not again below. The key is plain letters, digits, "-" and "_".
+   */
   text: string;
   files?: ChatFile[];
-  /** The app's own controls under an agent's message. Quark draws none itself. */
+  /** The app's own content above an agent's text, such as the steps it is taking. */
+  work?: ReactNode;
+  /** The app's own controls or words under a message. Quark draws none itself. */
   controls?: ReactNode;
 };
 
 export type ChatProps = {
   /** The messages, oldest first. */
   messages: ChatMessage[];
-  /** The agent has a message and has not answered yet. */
+  /**
+   * The agent has a message and has not answered yet: a last row says so. An app that shows the answer as it is written,
+   * or its steps, passes that as a message and leaves this out.
+   */
   working?: boolean;
   /** The agent's name on the working row, the same as on its messages. */
   agent?: string;
@@ -55,6 +71,10 @@ export type ChatProps = {
   onOpenFile?: (file: ChatFile) => void;
   /** Opens a link in an answer. Without it a link opens in a new tab. */
   onOpenLink?: (href: string) => void;
+  /** Given while the agent can be stopped. Shows Stop beside Send, and Esc in the input does the same. */
+  onStop?: () => void;
+  /** The app's own content while there are no messages. */
+  empty?: ReactNode;
   placeholder?: string;
   className?: string;
   style?: CSSProperties;
@@ -68,6 +88,7 @@ const CHAT_CSS = `
 .qr-chat__author { font-weight: var(--q-weight-strong); }
 .qr-chat__at { color: var(--q-color-muted); font-size: var(--q-size-caption); }
 .qr-chat__body { display: flex; flex-direction: column; gap: var(--q-space-3); min-width: 0; }
+.qr-chat__empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--q-space-3); box-sizing: border-box; overflow-y: auto; padding: var(--q-space-4); text-align: center; }
 .qr-chat__typed { white-space: pre-wrap; overflow-wrap: anywhere; }
 .qr-chat__working { display: inline-flex; align-items: center; gap: var(--q-space-2); color: var(--q-color-muted); }
 .qr-chat__files { display: flex; flex-wrap: wrap; gap: var(--q-space-2); margin: 0; padding: 0; list-style: none; }
@@ -98,6 +119,14 @@ button.qr-chat__file:focus-visible { outline: 2px solid var(--q-color-primary); 
 .qr-chat__md a:hover { color: var(--q-control-link-hover); }
 .qr-chat__md a:focus-visible { outline: 2px solid var(--q-color-primary); outline-offset: 1px; }
 .qr-chat__md code { font-family: var(--q-font-mono); font-size: 0.93em; }
+.qr-chat__figure { display: block; max-width: 100%; }
+.qr-chat__figure .ant-image { max-width: 100%; }
+.qr-chat__caption { display: block; margin-top: var(--q-space-1); color: var(--q-color-muted); }
+.qr-chat__original { padding: 0; border: 0; background: none; color: var(--q-color-link, var(--q-color-primary)); font: inherit; text-align: start; text-decoration: underline; cursor: pointer; }
+.qr-chat__original:hover { color: var(--q-control-link-hover); }
+.qr-chat__original:focus-visible { outline: 2px solid var(--q-color-primary); outline-offset: 1px; }
+.qr-chat__failed { color: var(--q-color-muted); }
+.qr-chat__send { display: inline-flex; align-items: center; gap: var(--q-space-2); }
 .qr-chat__wide { overflow-x: auto; }
 .qr-chat__wide:focus-visible { outline: 2px solid var(--q-color-primary); outline-offset: 1px; }
 .qr-chat__wide pre { width: fit-content; margin: 0; }
@@ -111,17 +140,20 @@ button.qr-chat__file:focus-visible { outline: 2px solid var(--q-color-primary); 
 `;
 
 /**
- * A person's messages carry a tint of the application's colour, so the two sides differ. The theme's own tint of a chosen
- * item is held back until links read on it, which leaves none in some themes, and a person's message has no links.
- * Inline for the same reason as the input's size.
+ * A person's messages are bubbles with a tint of the application's colour. The theme's own tint of a chosen item is held
+ * back until links read on it, which leaves none in some themes, and a person's message has no links. An agent's are
+ * plain text across the chat, because answers hold tables and long text. Both are set inline, because Ant Design X's
+ * styles sit in a cascade layer over Quark's.
  */
 const PERSON = { content: { background: "color-mix(in srgb, var(--q-color-primary) 14%, var(--q-color-surface))" } };
+const AGENT = { root: { paddingInlineEnd: 0 }, body: { width: "100%" }, content: { width: "100%", padding: 0, minHeight: 0 }, footer: { width: "100%" } };
 
 /** The width and height a picture on a message is given, so that nothing moves when it arrives. */
 const PICTURE = { width: 200, height: 150 };
 
 const OpenLink = createContext<ChatProps["onOpenLink"]>(undefined);
 const InsideLink = createContext(false);
+const OwnFiles = createContext<{ files?: ChatFile[]; onOpen?: ChatProps["onOpenFile"] }>({});
 
 function AnswerLink({ href, children }: { href?: string; children?: ReactNode }) {
   const open = useContext(OpenLink);
@@ -148,17 +180,62 @@ function AnswerLink({ href, children }: { href?: string; children?: ReactNode })
   );
 }
 
+/** The message's own picture that an answer's text shows, or undefined. */
+const shown = (text: string, f: ChatFile) => f.image && new RegExp(`!\\[[^\\]]*\\]\\(${f.key.replace(/[^\w-]/g, "\\$&")}[\\s)]`).test(text);
+
+/** A picture that has no address: not yet, or it could not be loaded. Its name shows beside a failed one. */
+function NoPicture({ file, name = file.name, style }: { file: ChatFile; name?: string; style: CSSProperties }) {
+  const words = useQuarkMessages().chat;
+  if (file.failed) return <span className="qr-chat__failed">{words.failed}</span>;
+  return (
+    <span role="img" aria-label={name}>
+      <Skeleton.Node active style={style} />
+    </span>
+  );
+}
+
+/** One of the message's own pictures, where the answer speaks of it, with its caption. */
+function AnswerFigure({ file, caption }: { file: ChatFile; caption?: string }) {
+  const { src, width, height, original, name } = file;
+  const { onOpen } = useContext(OwnFiles);
+  const { chat } = useQuarkMessages();
+  const place: CSSProperties = width && height ? { width, maxWidth: "100%", height: "auto", aspectRatio: `${width} / ${height}` } : { maxWidth: "100%" };
+  const words = caption || (original || file.failed ? name : undefined);
+  return (
+    <span className="qr-chat__figure">
+      {src ? <Image src={src} alt={caption || name} fill style={place} /> : <NoPicture file={file} name={caption || name} style={width && height ? place : PICTURE} />}
+      {words && (
+        <span className="qr-chat__caption">
+          {original && onOpen ? (
+            <button type="button" className="qr-chat__original" aria-label={chat.original(words)} onClick={() => onOpen(original)}>
+              {words}
+            </button>
+          ) : (
+            words
+          )}
+        </span>
+      )}
+    </span>
+  );
+}
+
 /**
- * A picture address inside an answer is never loaded: the request alone would carry whatever the address holds to the
- * server it names. It shows as a link with its description. A picture the agent means to show is a file on the message.
+ * A picture in an answer is one of the message's own files. Any other address is never loaded: the request alone would
+ * carry whatever the address holds to the server it names. A whole web address shows as a link with its description, and
+ * anything else as the description alone.
  */
 function AnswerPicture({ src, alt }: { src?: string | Blob; alt?: string }) {
   const inside = useContext(InsideLink);
+  const { files } = useContext(OwnFiles);
   const address = typeof src === "string" ? src : undefined;
-  const words = alt || address;
-  if (inside || !address) return <>{words}</>;
-  return <AnswerLink href={address}>{words}</AnswerLink>;
+  const own = files?.find((f) => f.image && f.key === address);
+  if (own && !inside) return <AnswerFigure file={own} caption={alt} />;
+  if (inside || !address || !/^https?:/i.test(address)) return <>{alt || address}</>;
+  return <AnswerLink href={address}>{alt || address}</AnswerLink>;
 }
+
+type Node = { type: string; tagName?: string; children?: unknown[] };
+const holdsPicture = (node: Node): boolean => node.tagName === "img" || !!node.children?.some((c) => holdsPicture(c as Node));
 
 /** Content wider than the message scrolls by itself, and the keyboard can reach it to scroll it. */
 const Wide = ({ children }: { children?: ReactNode }) => (
@@ -170,6 +247,8 @@ const Wide = ({ children }: { children?: ReactNode }) => (
 const ANSWER: Components = {
   a: ({ href, children, node }) => (node?.properties.dataFootnoteBackref === undefined ? <AnswerLink href={href}>{children}</AnswerLink> : null),
   img: ({ src, alt }) => <AnswerPicture src={src} alt={alt} />,
+  // A picture is drawn with elements that a paragraph can't hold.
+  p: ({ children, node }) => (node && holdsPicture(node) ? <div>{children}</div> : <p>{children}</p>),
   h1: ({ children }) => <h2>{children}</h2>,
   h2: ({ children }) => <h2>{children}</h2>,
   h5: ({ children }) => <h4>{children}</h4>,
@@ -188,13 +267,15 @@ const ANSWER: Components = {
 const PLUGINS = [remarkGfm];
 
 /** An agent's text. Parsed again only when it changes, not on every key pressed in the input. */
-const Answer = memo(function Answer({ text }: { text: string }) {
+const Answer = memo(function Answer({ text, files, onOpen }: { text: string; files?: ChatFile[]; onOpen?: ChatProps["onOpenFile"] }) {
   return (
-    <div className="qr-chat__md">
-      <Markdown remarkPlugins={PLUGINS} components={ANSWER}>
-        {text}
-      </Markdown>
-    </div>
+    <OwnFiles.Provider value={{ files, onOpen }}>
+      <div className="qr-chat__md">
+        <Markdown remarkPlugins={PLUGINS} components={ANSWER}>
+          {text}
+        </Markdown>
+      </div>
+    </OwnFiles.Provider>
   );
 });
 
@@ -254,22 +335,14 @@ function Files({ files, onOpen }: { files: ChatFile[]; onOpen: ChatProps["onOpen
   return (
     <>
       {pictures.length > 0 && (
-        <ImageGroup>
-          <ul className="qr-chat__files">
-            {pictures.map((f) => (
-              <li key={f.key}>
-                {f.src ? (
-                  <Image src={f.src} alt={f.name} fill {...PICTURE} style={{ objectFit: "contain" }} />
-                ) : (
-                  <span role="img" aria-label={f.name}>
-                    <Skeleton.Node active style={PICTURE} />
-                  </span>
-                )}
-                {f.note && <div className="qr-chat__note qr-chat__note--picture">{f.note}</div>}
-              </li>
-            ))}
-          </ul>
-        </ImageGroup>
+        <ul className="qr-chat__files">
+          {pictures.map((f) => (
+            <li key={f.key}>
+              {f.src ? <Image src={f.src} alt={f.name} fill {...PICTURE} style={{ objectFit: "contain" }} /> : <NoPicture file={f} style={PICTURE} />}
+              {(f.failed || f.note) && <div className="qr-chat__note qr-chat__note--picture">{[f.failed && f.name, f.note].filter(Boolean).join(" · ")}</div>}
+            </li>
+          ))}
+        </ul>
       )}
       {others.length > 0 && (
         <ul className="qr-chat__files">
@@ -293,11 +366,11 @@ function Files({ files, onOpen }: { files: ChatFile[]; onOpen: ChatProps["onOpen
 }
 
 /**
- * A person's conversation with an agent: the messages as bubbles, and an input that takes text, files and pasted
- * pictures. It fills the height it is given. It fetches and keeps nothing: the app passes the messages in and gets the
+ * A person's conversation with an agent: their messages as bubbles, its answers as plain text, and an input that takes
+ * text, files and pasted pictures. It fills the height it is given. It fetches and keeps nothing: the app passes the messages in and gets the
  * text and the files back.
  */
-export function Chat({ messages, working = false, agent, onSend, onOpenFile, onOpenLink, placeholder, className, style }: ChatProps) {
+export function Chat({ messages, working = false, agent, onSend, onOpenFile, onOpenLink, onStop, empty, placeholder, className, style }: ChatProps) {
   useQuarkStyle("chat", CHAT_CSS);
   const words = useQuarkMessages().chat;
   const [text, setText] = useState("");
@@ -307,15 +380,16 @@ export function Chat({ messages, working = false, agent, onSend, onOpenFile, onO
   const picker = useRef<HTMLInputElement>(null);
   const attachButton = useRef<HTMLButtonElement>(null);
   const list = useRef<ComponentRef<typeof Bubble.List>>(null);
+  const input = useRef<ComponentRef<typeof Sender>>(null);
   const nextKey = useRef(0);
 
   const attach = (files: Iterable<File>) => {
     const more = Array.from(files, (file) => ({ key: nextKey.current++, file }));
     setAttached((now) => [...now, ...more]);
   };
-  const empty = !text.trim() && attached.length === 0;
+  const nothing = !text.trim() && attached.length === 0;
   const send = async () => {
-    if (empty || sending) return;
+    if (nothing || sending) return;
     setSending(true);
     try {
       if ((await onSend(text, attached.map((a) => a.file))) === false) return;
@@ -331,24 +405,24 @@ export function Chat({ messages, working = false, agent, onSend, onOpenFile, onO
   };
 
   const items: BubbleItemType[] = messages.map((m) => {
-    const files = m.files?.length ? <Files files={m.files} onOpen={onOpenFile} /> : null;
+    const agent = m.from === "agent";
+    const below = m.files?.filter((f) => !(agent && shown(m.text, f))) ?? [];
+    const body = (
+      <div className="qr-chat__body">
+        {agent && m.work}
+        {m.text && (agent ? <Answer text={m.text} files={m.files} onOpen={onOpenFile} /> : <div className="qr-chat__typed">{m.text}</div>)}
+        {below.length > 0 && <Files files={below} onOpen={onOpenFile} />}
+      </div>
+    );
     return {
       key: m.key,
       role: m.from,
-      placement: m.from === "person" ? "end" : "start",
-      styles: m.from === "person" ? PERSON : undefined,
+      placement: agent ? "start" : "end",
+      variant: agent ? "borderless" : "filled",
+      styles: agent ? AGENT : PERSON,
       header: <By author={m.author} at={m.at} />,
-      content: (
-        <div className="qr-chat__body">
-          {m.from === "person" ? (
-            m.text && <div className="qr-chat__typed">{m.text}</div>
-          ) : (
-            <Answer text={m.text} />
-          )}
-          {files}
-        </div>
-      ),
-      footer: m.from === "agent" ? m.controls : undefined,
+      content: m.files?.some((f) => f.image) ? <ImageGroup>{body}</ImageGroup> : body, // one lightbox for a message's pictures
+      footer: m.controls,
     };
   });
   if (working)
@@ -356,6 +430,8 @@ export function Chat({ messages, working = false, agent, onSend, onOpenFile, onO
       key: "qr-chat-working",
       role: "agent",
       placement: "start",
+      variant: "borderless",
+      styles: AGENT,
       header: <By author={agent ?? words.agent} />,
       content: (
         <span className="qr-chat__working">
@@ -383,18 +459,25 @@ export function Chat({ messages, working = false, agent, onSend, onOpenFile, onO
   return (
     <OpenLink.Provider value={onOpenLink}>
       <div className={["qr-chat", className].filter(Boolean).join(" ")} style={style} {...drop}>
-        <div className="qr-chat__list" role="log" aria-label={words.messages}>
-          <Bubble.List ref={list} items={items} />
+        <div className="qr-chat__list" role="log" aria-label={words.messages} aria-busy={onStop ? true : undefined}>
+          {items.length === 0 && empty ? <div className="qr-chat__empty">{empty}</div> : <Bubble.List ref={list} items={items} />}
         </div>
         <div className={over ? "qr-chat__input qr-chat__input--over" : "qr-chat__input"}>
           <Sender
+            ref={input}
             value={text}
             onChange={setText}
             onSubmit={() => void send()}
             onPasteFile={attach}
             // In Safari the Enter that confirms a word in a Chinese or Japanese input method arrives after the word is
             // finished, with this code. It is not an Enter that sends.
-            onKeyDown={(e) => (e.keyCode === 229 ? false : undefined)}
+            onKeyDown={(e) => {
+              if (e.keyCode === 229) return false;
+              if (e.key === "Escape" && onStop) {
+                e.preventDefault();
+                onStop();
+              }
+            }}
             readOnly={sending}
             styles={{ input: { fontSize: "var(--qr-chat-input-size)" } }} // inline, because Ant Design X's styles sit in a cascade layer over Quark's
             placeholder={placeholder ?? words.message}
@@ -412,9 +495,9 @@ export function Chat({ messages, working = false, agent, onSend, onOpenFile, onO
                           aria-label={words.remove(file.name)}
                           disabled={sending}
                           onClick={() => {
-                          setAttached((now) => now.filter((a) => a.key !== key));
-                          attachButton.current?.focus(); // this button goes away, and the keyboard's place would go with it
-                        }}
+                            setAttached((now) => now.filter((a) => a.key !== key));
+                            attachButton.current?.focus(); // this button goes away, and the keyboard's place would go with it
+                          }}
                         />
                       </span>
                     </li>
@@ -429,9 +512,21 @@ export function Chat({ messages, working = false, agent, onSend, onOpenFile, onO
             }
             // Ant's own send button: its state is what lets Enter send.
             suffix={(_, { components: { SendButton } }) => (
-              <Tooltip title={words.send}>
-                <SendButton shape="default" aria-label={words.send} loading={sending} disabled={empty} />
-              </Tooltip>
+              <span className="qr-chat__send">
+                {onStop && (
+                  <Button
+                    onClick={() => {
+                      onStop();
+                      input.current?.focus(); // this button goes away, and the keyboard's place would go with it
+                    }}
+                  >
+                    {words.stop}
+                  </Button>
+                )}
+                <Tooltip title={words.send}>
+                  <SendButton shape="default" aria-label={words.send} loading={sending} disabled={nothing} />
+                </Tooltip>
+              </span>
             )}
           />
           <input
