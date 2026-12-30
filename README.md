@@ -11,10 +11,10 @@ Quark provides reusable React components, token themes, plain CSS controls and a
 Each [release](https://github.com/papercutlabs/quark-components/releases) carries one archive per package and their SHA-256 sums. The packages are not on the npm registry, so install them by the archive's address. React and Ant Design are peers of the two visual packages:
 
 ```sh
-R=https://github.com/papercutlabs/quark-components/releases/download/v0.2.1
-npm install $R/pcl-quark-ui-0.2.1.tgz $R/pcl-quark-web-0.2.1.tgz \
+R=https://github.com/papercutlabs/quark-components/releases/download/v0.2.2
+npm install $R/pcl-quark-ui-0.2.2.tgz $R/pcl-quark-web-0.2.2.tgz \
   react@19 react-dom@19 antd@6 @ant-design/cssinjs@2 @ant-design/icons@6
-npm install --save-dev $R/pcl-quark-check-0.2.1.tgz
+npm install --save-dev $R/pcl-quark-check-0.2.2.tgz
 ```
 
 The lockfile records each archive's hash, and a published archive never changes. `@pcl/quark-web` needs `@pcl/quark-ui` installed with it; `@pcl/quark-check` needs neither.
