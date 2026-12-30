@@ -91,6 +91,19 @@ export async function measure(opts) {
   };
   // A data table: not a key-value list (Ant Descriptions), not a date picker's calendar, not layout.
   const NOT_DATA = ".ant-descriptions, .ant-picker-dropdown, .ant-picker-panel, [role=presentation], [role=none]";
+  // The column's heading (cell-overlap's and text-fit's): the header cell whose span holds the cell's left edge, from
+  // the last header row up, so a colspan in the row, a grouped header or a heading spanning two rows still names the
+  // right column. A cell squeezed to 1px or less spans nothing, so in a row with as many cells as the header's last
+  // row it is the header cell in the same place.
+  const headerCell = (cell, c) => {
+    const head = cell.closest("table")?.querySelector("thead") ?? cell.closest(".ant-table")?.querySelector(".ant-table-header thead");
+    if (!head) return null;
+    const rows = [...head.querySelectorAll(":scope > tr")].reverse();
+    if (c.width <= 1 && rows[0]?.children.length === cell.parentElement.children.length) return rows[0].children[cell.cellIndex];
+    const holds = (h) => { const r = h.getBoundingClientRect(); return r.left <= c.left + 1 && r.right > c.left + 1; };
+    return rows.map((tr) => [...tr.children].find(holds)).find(Boolean) ?? null;
+  };
+  const heading = (cell, c) => words(headerCell(cell, c)?.textContent).slice(0, 30) || `column ${[...cell.parentElement.children].indexOf(cell) + 1}`;
 
 
   if (on.has("page-width")) {
@@ -772,11 +785,26 @@ export async function measure(opts) {
       }
       return drawn;
     };
+    // An ellipsis marks a cut only where its box has room to show a letter of the text with the "…": the width of
+    // the two in the text's own font. Table columns already told of, one finding each.
+    const pen = document.createElement("canvas").getContext("2d");
+    const letterAndEllipsis = (n, el) => {
+      const cs = getComputedStyle(el);
+      const first = n.textContent.match(/\S/u);
+      const letter = document.createRange();
+      letter.setStart(n, first.index);
+      letter.setEnd(n, first.index + first[0].length);
+      pen.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+      return letter.getBoundingClientRect().width + pen.measureText("…").width;
+    };
+    const squeezedColumns = new Map();
     const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
     for (let n = walker.nextNode(); n; n = walker.nextNode()) {
       const text = n.textContent;
       const el = n.parentElement;
-      if (!text.trim() || !el || el.closest("script, style, svg, noscript, textarea") || ignored(el) || !vis(el)) continue;
+      if (!text.trim() || !el || el.closest("script, style, svg, noscript, textarea") || ignored(el)) continue;
+      // A box squeezed to 0px across measures as not drawn; one with an ellipsis of its own is still judged.
+      if (!vis(el) && !(el.getBoundingClientRect().width === 0 && el.getBoundingClientRect().height > 0 && getComputedStyle(el).textOverflow === "ellipsis" && el.checkVisibility({ opacityProperty: true, visibilityProperty: true }))) continue;
       const range = document.createRange();
       range.selectNodeContents(n);
       const rects = [...range.getClientRects()].filter((r) => r.width > 0.5 && r.height > 0.5);
@@ -793,6 +821,7 @@ export async function measure(opts) {
       const choice = el.closest(".ant-segmented-item, [role=tab], .ant-radio-button-wrapper, .q-segmented__item");
       let cut = null;
       for (const t of rects) {
+        let squeezed = null;
         let v = { top: t.top, right: t.right, bottom: t.bottom, left: t.left };
         for (let a = el; a && a !== document.body && !cut; a = a.parentElement) {
           const cs = getComputedStyle(a);
@@ -813,19 +842,32 @@ export async function measure(opts) {
           const clipsElse = (cs.clip && cs.clip !== "auto") || (cs.clipPath && cs.clipPath !== "none");
           if (!x && !y && !clipsElse) continue;
           const r = a.getBoundingClientRect();
-          // A box of 2px or less that clips is a visually hidden label's: nothing in it is drawn as text.
-          if (r.width <= 2 || r.height <= 2) { cut = "tiny"; break; }
+          // A box of 2px or less that clips is a visually hidden label's: nothing in it is drawn as text. One that
+          // narrow with an ellipsis of its own is not a label but a box squeezed shut.
+          const marks = cs.textOverflow === "ellipsis" && blockOf(el) === a;
+          if ((r.width <= 2 && !(marks && !choice)) || r.height <= 2) { cut = "tiny"; break; }
           if (!x && !y) continue;
           const inner = { top: r.top + px(cs.borderTopWidth), right: r.right - px(cs.borderRightWidth), bottom: r.bottom - px(cs.borderBottomWidth), left: r.left + px(cs.borderLeftWidth) };
           const scrollX = scrolls(cs.overflowX) || ownScroll;
           const scrollY = scrolls(cs.overflowY) || ownScroll;
-          const ellipsis = !choice && cs.textOverflow === "ellipsis" && blockOf(el) === a;
+          const ellipsis = !choice && marks;
           const lines = parseInt(cs.webkitLineClamp, 10);
           const lineHeight = px(cs.lineHeight) || px(cs.fontSize) * 1.2;
           // -webkit-line-clamp clamps only a vertical -webkit-box; Chrome reports that box's display as flow-root, so
           // the vertical box orient is what is read.
           const clamp = !choice && (/-webkit-(inline-)?box/.test(cs.display) || cs.webkitBoxOrient === "vertical") && lines > 0 && lines * lineHeight <= inner.bottom - inner.top - px(cs.paddingTop) - px(cs.paddingBottom) + 1;
           const how = (axis) => `${paint ? "contain: paint" : `overflow ${axis === "x" ? cs.overflowX : cs.overflowY}`}, no ${axis === "x" ? "ellipsis" : "line clamp"}`;
+          if (x && !scrollX && ellipsis) {
+            const left = inner.left + px(cs.paddingLeft);
+            const right = inner.right - px(cs.paddingRight);
+            const room = Math.max(0, right - left);
+            if ((t.right > right + 1 || t.left < left - 1) && room < letterAndEllipsis(n, el) - 0.5) {
+              squeezed = { room };
+              // Still asked of the boxes above, which may hide it whole: go on from the box's own place.
+              v = { ...v, left: r.left, right: Math.max(r.right, r.left + 1) };
+              continue;
+            }
+          }
           // A line wholly past the box is not drawn: a carousel's later slide beside it, or a row scrolled away, and
           // nothing above can cut it either. A line wholly below a box that neither scrolls nor clamps is text lost
           // without a mark: a fixed height that holds fewer lines than the text has.
@@ -839,10 +881,26 @@ export async function measure(opts) {
           if (x) v = { ...v, left: Math.max(v.left, inner.left), right: Math.min(v.right, inner.right) };
           if (y) v = { ...v, top: Math.max(v.top, inner.top), bottom: Math.min(v.bottom, inner.bottom) };
         }
+        cut ??= squeezed;
         if (cut && cut !== "hidden") break;
         if (cut === "hidden") cut = null;
       }
       if (cut === "tiny") continue;
+      if (cut?.room !== undefined) {
+        const cell = box.closest("tr > td, tr > th");
+        let column = null;
+        if (cell && !cell.closest(NOT_DATA)) {
+          const c = cell.getBoundingClientRect();
+          const key = headerCell(cell, c) ?? cell.closest("table");
+          const told = squeezedColumns.get(key) ?? squeezedColumns.set(key, new Set()).get(key);
+          const name = heading(cell, c);
+          if (told.has(name)) continue;
+          told.add(name);
+          column = name;
+        }
+        tell(box, text, `"${words(text).slice(0, 30)}"${column ? ` in the ${column} column` : ""} is hidden: its box has ${round(cut.room)}px of room, too little for one letter and the "…". Fix: ${column ? "give the column a width that shows its text, or let the table scroll across" : "give the box room for its text, or let the text wrap"}`);
+        continue;
+      }
       if (cut && choice) { tell(box, text, `the choice "${words(text).slice(0, 30)}" is ${cut.how.replace(/, no (ellipsis|line clamp)\)$/, ")")}: a choice is never cut, with an ellipsis or without. Fix: give each choice the width of its words (a segmented control without block, or Ant's Segmented with labels that wrap), or use another control, such as a select`); continue; }
       if (cut) { tell(box, text, `"${words(text).slice(0, 30)}" is ${cut.how}. Fix: let the text wrap, give the box room for it, or end it with an ellipsis and show the full text on tap`); continue; }
       // line-height: lines closer together than the glyphs are tall.
@@ -1164,14 +1222,6 @@ export async function measure(opts) {
     const boxOf = (el) => {
       while (el && getComputedStyle(el).display === "contents") el = el.parentElement;
       return el;
-    };
-    // The column's heading: the header cell whose span holds the cell's left edge, from the last header row up, so a
-    // colspan in the row, a grouped header or a heading spanning two rows still names the right column.
-    const heading = (cell, c) => {
-      const head = cell.closest("table")?.querySelector("thead") ?? cell.closest(".ant-table")?.querySelector(".ant-table-header thead");
-      const holds = (h) => { const r = h.getBoundingClientRect(); return r.left <= c.left + 1 && r.right > c.left + 1; };
-      const th = head ? [...head.querySelectorAll(":scope > tr")].reverse().map((tr) => [...tr.children].find(holds)).find(Boolean) : null;
-      return words(th?.textContent).slice(0, 30) || `column ${[...cell.parentElement.children].indexOf(cell) + 1}`;
     };
     for (const cell of document.querySelectorAll("tr > td, tr > th")) {
       if (!vis(cell) || ignored(cell) || cell.closest("[aria-hidden=true]") || cell.closest(POPUP)) continue;
