@@ -120,6 +120,8 @@ describe("StatusPill (Q12)", () => {
     const { container } = inTheme(<StatusPill tone="warning">Waiting</StatusPill>);
     expect(screen.getByText("Waiting").closest(".ant-badge")).not.toBeNull();
     expect(container.querySelector(".ant-tag")).toBeNull();
+    // In a narrow row the dot stays beside its word.
+    expect(container.querySelector<HTMLElement>(".ant-badge")!.style.whiteSpace).toBe("nowrap");
     const dot = container.querySelector(".ant-badge-status-dot") as HTMLElement;
     expect(dot.style.background.toLowerCase()).toBe(statusTone(neutral, "warning").toLowerCase().replace(/^#(..)(..)(..)$/, (_, r, g, b) => `rgb(${parseInt(r, 16)}, ${parseInt(g, 16)}, ${parseInt(b, 16)})`));
   });
