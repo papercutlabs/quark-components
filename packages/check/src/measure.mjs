@@ -1654,6 +1654,7 @@ export async function measure(opts) {
       const cs = style(el);
       const r = el.getBoundingClientRect();
       if (r.height < 16) continue;
+      if (cs.borderTopLeftRadius === "50%") continue; // a circle, such as a spinner's ring, has no left edge
       const w = (s) => (/none|hidden/.test(prop(cs, `border-${s}-style`)) ? 0 : px(prop(cs, `border-${s}-width`)));
       const left = w("left");
       const others = ["top", "right", "bottom"];
