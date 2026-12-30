@@ -4,6 +4,7 @@
   "version": "0.0.0",
   "packageManager": "pnpm@10.30.1",
   "scripts": {
+    "prepare": "sh scripts/commit-name.sh",
     "build": "pnpm --filter @pcl/quark-ui build && pnpm --filter @pcl/quark-web build",
     "typecheck": "pnpm --filter @pcl/quark-ui --filter @pcl/quark-web typecheck",
     "test": "pnpm --filter @pcl/quark-ui --filter @pcl/quark-web test",
