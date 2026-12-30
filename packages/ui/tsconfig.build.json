@@ -17,6 +17,7 @@
     "src/**/*.test.ts",
     "src/**/*.test.tsx",
     "src/**/*.stories.tsx",
+    "src/story-examples",
     "src/test-utils.tsx"
   ]
 }
