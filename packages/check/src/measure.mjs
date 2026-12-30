@@ -159,7 +159,8 @@ export async function measure(opts) {
       const label = el.closest("label");
       if (label && el.type !== "text") return label;
     }
-    for (const pseudo of ["::after", "::before"]) {
+    // A stretched link's own box is the row it is stretched over. A control that is itself positioned holds its pseudo-element.
+    for (const pseudo of getComputedStyle(el).position === "static" ? ["::after", "::before"] : []) {
       const cs = getComputedStyle(el, pseudo);
       if (cs.content !== "none" && cs.position === "absolute" && el.offsetParent) return el.offsetParent;
     }
