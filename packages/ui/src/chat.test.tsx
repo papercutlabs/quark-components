@@ -49,18 +49,30 @@ describe("Chat", () => {
     const { onSend, input } = show();
     fireEvent.paste(input, { clipboardData: { files: [picture(), slip()], getData: () => "" } });
     await userEvent.click(screen.getByRole("button", { name: "Remove yard.png" }));
+    expect(screen.getByRole("button", { name: "Attach files" })).toHaveFocus();
     await userEvent.type(input, "Slip{Enter}");
     expect(onSend.mock.calls[0]![1].map((f) => f.name)).toEqual(["slip.pdf"]);
   });
 
-  it("does not send twice while the app is still taking the first", async () => {
+  it("does not send on the Enter that confirms a word in an input method", () => {
+    const { onSend, input } = show();
+    fireEvent.change(input, { target: { value: "你好" } });
+    fireEvent.keyDown(input, { key: "Enter", keyCode: 229 });
+    expect(onSend).not.toHaveBeenCalled();
+    fireEvent.keyDown(input, { key: "Enter", keyCode: 13 });
+    expect(onSend).toHaveBeenCalledOnce();
+  });
+
+  it("does not send twice while the app is still taking the first, and keeps a file added meanwhile", async () => {
     let accept = () => {};
     const onSend = vi.fn(() => new Promise<void>((done) => (accept = done)));
     const { input } = show({ onSend });
     await userEvent.type(input, "Once{Enter}{Enter}");
     expect(onSend).toHaveBeenCalledOnce();
+    fireEvent.paste(input, { clipboardData: { files: [picture()], getData: () => "" } });
     await act(async () => accept());
     expect(input).toHaveValue("");
+    expect(screen.getByRole("button", { name: "Remove yard.png" })).toBeInTheDocument();
   });
 
   it("shows an agent's text as markdown and a person's as typed", () => {
@@ -71,11 +83,16 @@ describe("Chat", () => {
   });
 
   it("loads no picture and runs no HTML that an answer holds", () => {
-    show({ messages: [answer("![Yard plan](https://example.com/yard.png?q=secret) [![Badge](https://example.com/b.png)](https://example.com/build)\n\n<img src=\"https://example.com/c.png\"> [run](javascript:alert(1))")] });
+    show({ messages: [answer("![Yard plan](https://example.com/yard.png?q=secret) [![Badge](https://example.com/b.png)](https://example.com/build)\n\n<img src=\"https://example.com/c.png\">")] });
     expect(document.querySelector(".qr-chat__md img")).toBeNull();
     expect(screen.getByRole("link", { name: "Yard plan" })).toHaveAttribute("href", "https://example.com/yard.png?q=secret");
     expect(screen.getByRole("link", { name: "Badge" })).toHaveAttribute("href", "https://example.com/build");
-    expect(document.querySelector('a[href^="javascript"]')).toBeNull();
+  });
+
+  it("shows a link that goes nowhere as words: a refused address, and a footnote's mark", () => {
+    show({ messages: [answer("[run](javascript:alert(1)) and [call](tel:+6500000000), late.[^1]\n\n[^1]: Since Monday.")] });
+    expect(screen.queryByRole("link")).toBeNull();
+    expect(document.querySelector(".qr-chat__md")).toHaveTextContent(/run and call, late\.1.*Since Monday\.$/);
   });
 
   it("hands a link in an answer and a file on a message to the app", async () => {
@@ -87,6 +104,12 @@ describe("Chat", () => {
     await userEvent.click(screen.getByRole("button", { name: /jobs\.csv/ }));
     expect(onOpenLink).toHaveBeenCalledExactlyOnceWith("https://example.com/schedule");
     expect(onOpenFile).toHaveBeenCalledExactlyOnceWith(file);
+  });
+
+  it("names a picture whose address is not known yet, and shows where a picture came from", () => {
+    show({ messages: [{ ...answer("Here"), files: [{ key: "p", name: "yard.png", image: true, note: "Yard folder" }] }] });
+    expect(screen.getByRole("img", { name: "yard.png" })).toBeInTheDocument();
+    expect(screen.getByText("Yard folder")).toBeInTheDocument();
   });
 
   it("says that the agent is working only while it is", () => {

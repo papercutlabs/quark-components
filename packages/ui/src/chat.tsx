@@ -3,7 +3,7 @@
 import { CloseOutlined, FileOutlined, PaperClipOutlined } from "@ant-design/icons";
 import { Bubble, Sender, type BubbleItemType } from "@ant-design/x";
 import { Button, Skeleton, Tooltip } from "antd";
-import { createContext, useContext, useEffect, useRef, useState, type CSSProperties, type DragEvent, type ReactNode } from "react";
+import { createContext, memo, useContext, useEffect, useRef, useState, type ComponentRef, type CSSProperties, type DragEvent, type ReactNode } from "react";
 import Markdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { Image, ImageGroup } from "./image.js";
@@ -14,7 +14,7 @@ import { useQuarkStyle } from "./styles.js";
 export type ChatFile = {
   key: string;
   name: string;
-  /** Its size in bytes, shown after the name. */
+  /** Its size in bytes, shown after the name. A picture's is not shown. */
   bytes?: number;
   /** A picture, shown as one. Its place is kept while `src` is not known yet. */
   image?: boolean;
@@ -47,7 +47,8 @@ export type ChatProps = {
   agent?: string;
   /**
    * Sends the text and the files attached, dropped or pasted. Both stay in the input until this resolves, and stay
-   * after it when it resolves to `false` or rejects: the app then says why.
+   * after it when it resolves to `false`: the app then says why. When it rejects they stay too, and the rejection is the
+   * app's own unhandled error.
    */
   onSend: (text: string, files: File[]) => Promise<unknown>;
   /** Opens a file on a message. Without it a file is not a control. A picture opens by itself. */
@@ -77,6 +78,7 @@ button.qr-chat__file:hover { border-color: var(--q-control-border-hover); }
 button.qr-chat__file:focus-visible { outline: 2px solid var(--q-color-primary); outline-offset: 1px; }
 .qr-chat__words { min-width: 0; overflow-wrap: anywhere; }
 .qr-chat__note { color: var(--q-color-muted); }
+.qr-chat__note--picture { max-width: 216px; overflow-wrap: anywhere; }
 .qr-chat__thumb { flex: none; width: var(--q-control-height); height: var(--q-control-height); border-radius: var(--q-control-radius-small); object-fit: cover; }
 .qr-chat__attached { padding: var(--q-space-3) var(--q-space-3) 0; }
 .qr-chat__attached .qr-chat__file { padding-inline-end: var(--q-space-1); }
@@ -116,6 +118,9 @@ const InsideLink = createContext(false);
 
 function AnswerLink({ href, children }: { href?: string; children?: ReactNode }) {
   const open = useContext(OpenLink);
+  // An address the markdown parser refused, such as a script's, arrives empty. One that starts with "#" is a footnote's
+  // place on the page, which every message would share. Neither goes anywhere, so the words stay words.
+  if (!href || href.startsWith("#")) return <>{children}</>;
   return (
     <InsideLink.Provider value>
       <a
@@ -126,7 +131,7 @@ function AnswerLink({ href, children }: { href?: string; children?: ReactNode })
           open &&
           ((e) => {
             e.preventDefault();
-            if (href) open(href);
+            open(href);
           })
         }
       >
@@ -156,7 +161,7 @@ const Wide = ({ children }: { children?: ReactNode }) => (
 );
 
 const ANSWER: Components = {
-  a: ({ href, children }) => <AnswerLink href={href}>{children}</AnswerLink>,
+  a: ({ href, children, node }) => (node?.properties.dataFootnoteBackref === undefined ? <AnswerLink href={href}>{children}</AnswerLink> : null),
   img: ({ src, alt }) => <AnswerPicture src={src} alt={alt} />,
   h1: ({ children }) => <h2>{children}</h2>,
   h2: ({ children }) => <h2>{children}</h2>,
@@ -174,6 +179,17 @@ const ANSWER: Components = {
   ),
 };
 const PLUGINS = [remarkGfm];
+
+/** An agent's text. Parsed again only when it changes, not on every key pressed in the input. */
+const Answer = memo(function Answer({ text }: { text: string }) {
+  return (
+    <div className="qr-chat__md">
+      <Markdown remarkPlugins={PLUGINS} components={ANSWER}>
+        {text}
+      </Markdown>
+    </div>
+  );
+});
 
 function size(bytes: number, language: string) {
   const [value, unit] = bytes < 1000 ? [bytes, "byte"] : bytes < 1e6 ? [bytes / 1000, "kilobyte"] : [bytes / 1e6, "megabyte"];
@@ -235,7 +251,14 @@ function Files({ files, onOpen }: { files: ChatFile[]; onOpen: ChatProps["onOpen
           <ul className="qr-chat__files">
             {pictures.map((f) => (
               <li key={f.key}>
-                {f.src ? <Image src={f.src} alt={f.name} fill {...PICTURE} style={{ objectFit: "contain" }} /> : <Skeleton.Node active style={PICTURE} aria-label={f.name} />}
+                {f.src ? (
+                  <Image src={f.src} alt={f.name} fill {...PICTURE} style={{ objectFit: "contain" }} />
+                ) : (
+                  <span role="img" aria-label={f.name}>
+                    <Skeleton.Node active style={PICTURE} />
+                  </span>
+                )}
+                {f.note && <div className="qr-chat__note qr-chat__note--picture">{f.note}</div>}
               </li>
             ))}
           </ul>
@@ -275,6 +298,8 @@ export function Chat({ messages, working = false, agent, onSend, onOpenFile, onO
   const [sending, setSending] = useState(false);
   const [over, setOver] = useState(false);
   const picker = useRef<HTMLInputElement>(null);
+  const attachButton = useRef<HTMLButtonElement>(null);
+  const list = useRef<ComponentRef<typeof Bubble.List>>(null);
   const nextKey = useRef(0);
 
   const attach = (files: Iterable<File>) => {
@@ -288,7 +313,11 @@ export function Chat({ messages, working = false, agent, onSend, onOpenFile, onO
     try {
       if ((await onSend(text, attached.map((a) => a.file))) === false) return;
       setText("");
-      setAttached([]);
+      // A file added while this was being sent was not in it, so it stays.
+      setAttached((now) => now.filter((a) => !attached.includes(a)));
+      // Someone reading further up sees what they just sent. An answer that arrives by itself moves nothing.
+      // The list is drawn from its end, so 0 is the newest message.
+      if (list.current) list.current.scrollBoxNativeElement.scrollTop = 0;
     } finally {
       setSending(false);
     }
@@ -306,11 +335,7 @@ export function Chat({ messages, working = false, agent, onSend, onOpenFile, onO
           {m.from === "person" ? (
             m.text && <div className="qr-chat__typed">{m.text}</div>
           ) : (
-            <div className="qr-chat__md">
-              <Markdown remarkPlugins={PLUGINS} components={ANSWER}>
-                {m.text}
-              </Markdown>
-            </div>
+            <Answer text={m.text} />
           )}
           {files}
         </div>
@@ -351,7 +376,7 @@ export function Chat({ messages, working = false, agent, onSend, onOpenFile, onO
     <OpenLink.Provider value={onOpenLink}>
       <div className={["qr-chat", className].filter(Boolean).join(" ")} style={style} {...drop}>
         <div className="qr-chat__list" role="log" aria-label={words.messages}>
-          <Bubble.List items={items} />
+          <Bubble.List ref={list} items={items} />
         </div>
         <div className={over ? "qr-chat__input qr-chat__input--over" : "qr-chat__input"}>
           <Sender
@@ -359,6 +384,9 @@ export function Chat({ messages, working = false, agent, onSend, onOpenFile, onO
             onChange={setText}
             onSubmit={() => void send()}
             onPasteFile={attach}
+            // In Safari the Enter that confirms a word in a Chinese or Japanese input method arrives after the word is
+            // finished, with this code. It is not an Enter that sends.
+            onKeyDown={(e) => (e.keyCode === 229 ? false : undefined)}
             readOnly={sending}
             styles={{ input: { fontSize: "var(--qr-chat-input-size)" } }} // inline, because Ant Design X's styles sit in a cascade layer over Quark's
             placeholder={placeholder ?? words.message}
@@ -370,7 +398,16 @@ export function Chat({ messages, working = false, agent, onSend, onOpenFile, onO
                     <li key={key}>
                       <span className="qr-chat__file">
                         <FileWords name={file.name} bytes={file.size} mark={file.type.startsWith("image/") ? <Thumb file={file} /> : undefined} />
-                        <Button type="text" icon={<CloseOutlined />} aria-label={words.remove(file.name)} disabled={sending} onClick={() => setAttached((now) => now.filter((a) => a.key !== key))} />
+                        <Button
+                          type="text"
+                          icon={<CloseOutlined />}
+                          aria-label={words.remove(file.name)}
+                          disabled={sending}
+                          onClick={() => {
+                          setAttached((now) => now.filter((a) => a.key !== key));
+                          attachButton.current?.focus(); // this button goes away, and the keyboard's place would go with it
+                        }}
+                        />
                       </span>
                     </li>
                   ))}
@@ -379,7 +416,7 @@ export function Chat({ messages, working = false, agent, onSend, onOpenFile, onO
             }
             prefix={
               <Tooltip title={words.attach}>
-                <Button type="text" icon={<PaperClipOutlined />} aria-label={words.attach} disabled={sending} onClick={() => picker.current?.click()} />
+                <Button ref={attachButton} type="text" icon={<PaperClipOutlined />} aria-label={words.attach} disabled={sending} onClick={() => picker.current?.click()} />
               </Tooltip>
             }
             // Ant's own send button: its state is what lets Enter send.
