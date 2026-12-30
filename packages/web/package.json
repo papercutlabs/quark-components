@@ -1,6 +1,6 @@
 {
   "name": "@pcl/quark-web",
-  "version": "0.2.3",
+  "version": "0.2.4",
   "license": "Apache-2.0",
   "description": "Reusable LoginCodePanel, RoleGate, HistoryList, HistoryRecord and history formatting helpers.",
   "type": "module",
@@ -33,7 +33,7 @@
     "test:all": "QUARK_TEST_ALL=1 vitest run"
   },
   "peerDependencies": {
-    "@pcl/quark-ui": "^0.2.3",
+    "@pcl/quark-ui": "^0.2.4",
     "antd": "^6.0.0",
     "react": ">=18",
     "react-dom": ">=18"
