@@ -1,13 +1,13 @@
 // Waiting for a screen to be ready, on real conditions and never on a fixed sleep: no request in
-// flight for 500 ms, fonts loaded, every image that is on or near the screen loaded and decoded, map
+// flight for networkQuietMs (500 ms unless the config sets it), fonts loaded, every image that is on or near the screen loaded and decoded, map
 // tiles loaded, finite animations finished, no busy indicator showing and the DOM unchanged for
-// 300 ms. Whatever is still not true at the deadline is returned as a note, so a report can say a
+// domQuietMs (300 ms unless the config sets it). Whatever is still not true at the deadline is returned as a note, so a report can say a
 // screen was measured before it settled instead of hiding it. A page that kept changing is named: the
 // note gives the three elements that changed in the most of the changes that restarted the quiet window
 // (each change counted once per element), with the kinds of change and how many times, and how many other
 // elements changed. With a timing object, the wait
 // adds the time of each phase to it (network, fontsImages, busy, pageQuiet, in ms); timing adds no wait. A
-// screen whose earlier waits left fewer than 300ms to watch for quiet is not said to have kept changing.
+// screen whose earlier waits left fewer than domQuietMs to watch for quiet is not said to have kept changing.
 
 /** Counts the page's requests in flight, counts every request sent (dead-click reads it), and keeps the ones that failed, from the moment the page is created. */
 export function trackNetwork(page) {
@@ -36,16 +36,16 @@ export function trackNetwork(page) {
 const poll = () => new Promise((r) => setTimeout(r, 50));
 
 /** Waits until the screen is ready or the deadline passes; returns the conditions that were not met. */
-export async function waitReady(page, net, timeoutMs, timing) {
+export async function waitReady(page, net, timeoutMs, timing, { domQuietMs = 300, networkQuietMs = 500 } = {}) {
   const deadline = Date.now() + timeoutMs;
   const notes = [];
   const started = performance.now();
-  while (net.quietFor() < 500 && Date.now() < deadline) await poll();
+  while (net.quietFor() < networkQuietMs && Date.now() < deadline) await poll();
   if (timing) timing.network = (timing.network ?? 0) + (performance.now() - started);
-  if (net.quietFor() < 500) notes.push(`network still busy: ${net.pending().slice(0, 3).join(", ")}`);
+  if (net.quietFor() < networkQuietMs) notes.push(`network still busy: ${net.pending().slice(0, 3).join(", ")}`);
   const readStart = performance.now();
   const pageNotes = await page
-    .evaluate(async (ms) => {
+    .evaluate(async ([ms, quietMs]) => {
       const until = performance.now() + ms;
       const notes = [];
       const sleep = () => new Promise((r) => setTimeout(r, 50));
@@ -93,7 +93,7 @@ export async function waitReady(page, net, timeoutMs, timing) {
       });
       obs.observe(document, { subtree: true, childList: true, attributes: true, characterData: true });
       const before = notes.length;
-      await waitFor(() => performance.now() - last >= 300, "the page kept changing");
+      await waitFor(() => performance.now() - last >= quietMs, "the page kept changing");
       obs.disconnect();
       if (notes.length > before) {
         // A short selector: the tag, then its id or first class, then any data-testid; an id or test id cut to 24
@@ -117,10 +117,10 @@ export async function waitReady(page, net, timeoutMs, timing) {
         // With no change seen, the page did not keep changing: an earlier wait used up the time before the quiet window.
         notes[notes.length - 1] = named.length
           ? `the page kept changing: ${named.join("; ")}${more > 0 ? ` (and ${more.toLocaleString("en")} more element${more === 1 ? "" : "s"})` : ""}`
-          : "fewer than 300ms were left to watch the page for quiet: an earlier wait reached the deadline first";
+          : `fewer than ${quietMs}ms were left to watch the page for quiet: an earlier wait reached the deadline first`;
       }
       return { notes, fontsImages: busyStart - phaseStart, busy: quietStart - busyStart, pageQuiet: performance.now() - quietStart };
-    }, Math.max(1000, deadline - Date.now()))
+    }, [Math.max(1000, deadline - Date.now()), domQuietMs])
     .catch((e) => ({ notes: [`readiness could not be read: ${e.message.split("\n")[0]}`], failed: performance.now() - readStart }));
   if (timing) {
     // A readiness read that failed has its time under its own key, so no time goes uncounted.

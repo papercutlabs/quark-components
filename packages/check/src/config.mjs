@@ -18,7 +18,7 @@ export class ConfigError extends Error {
 const fault = (what, why, fix) => `quark-check refused ${what}: ${why}. Fix: ${fix}`;
 
 const KEYS = {
-  top: ["$comment", "app", "widths", "touchWidths", "phoneBelow", "height", "logins", "screens", "exceptions", "helperSelectors", "spacingScale", "linkColor", "readyTimeoutMs", "builderWords", "fontFamilies"],
+  top: ["$comment", "app", "widths", "touchWidths", "phoneBelow", "height", "logins", "screens", "exceptions", "helperSelectors", "spacingScale", "linkColor", "readyTimeoutMs", "domQuietMs", "networkQuietMs", "builderWords", "fontFamilies"],
   app: ["baseUrl", "start", "storybook"],
   start: ["command", "url", "readyPath", "cwd", "env", "timeoutMs"],
   storybook: ["dir", "url"],
@@ -109,6 +109,8 @@ export function checkConfig(raw, baseDir = process.cwd()) {
     }
   }
   if (raw.readyTimeoutMs !== undefined && !(Number.isInteger(raw.readyTimeoutMs) && raw.readyTimeoutMs > 0)) refuse("readyTimeoutMs", "it is not a whole number of milliseconds", "write e.g. 15000");
+  if (raw.domQuietMs !== undefined && !(Number.isInteger(raw.domQuietMs) && raw.domQuietMs > 0)) refuse("domQuietMs", "it is not a whole number of milliseconds", "write e.g. 300, the default: how long the page's DOM must stay unchanged");
+  if (raw.networkQuietMs !== undefined && !(Number.isInteger(raw.networkQuietMs) && raw.networkQuietMs > 0)) refuse("networkQuietMs", "it is not a whole number of milliseconds", "write e.g. 500, the default: how long no request may be in flight");
   if (raw.spacingScale !== undefined && !(Array.isArray(raw.spacingScale) && raw.spacingScale.length > 0 && raw.spacingScale.every((n) => typeof n === "number" && Number.isFinite(n) && n >= 0) && raw.spacingScale.every((n, i, a) => i === 0 || n > a[i - 1]))) refuse("spacingScale", "it is not a rising list of pixel steps of 0 or more", "write e.g. [0, 4, 8, 12, 16, 24, 32], or leave it out to use the theme's --q-space-* steps");
   if (raw.linkColor !== undefined && (typeof raw.linkColor !== "string" || !raw.linkColor.trim())) refuse("linkColor", "it is not a CSS colour string", 'write e.g. "#1F5FC7" or "var(--q-color-primary)", or leave it out to use the theme');
   const words = (v) => Array.isArray(v) && v.every((w) => typeof w === "string" && w.trim());
@@ -180,6 +182,8 @@ export function checkConfig(raw, baseDir = process.cwd()) {
     spacingScale: raw.spacingScale ?? null,
     linkColor: raw.linkColor ?? null,
     readyTimeoutMs: raw.readyTimeoutMs ?? 15000,
+    domQuietMs: raw.domQuietMs ?? 300,
+    networkQuietMs: raw.networkQuietMs ?? 500,
     builderWords: raw.builderWords ?? [],
     fontFamilies: raw.fontFamilies ?? [],
   };

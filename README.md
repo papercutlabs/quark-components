@@ -6,7 +6,22 @@ Quark provides reusable React components, token themes, plain CSS controls and a
 2. `@pcl/quark-web` supplies LoginCodePanel, RoleGate, HistoryList, HistoryRecord and history formatting helpers.
 3. `@pcl/quark-check` opens configured screens in Chrome and reports rule verdicts, written exceptions and readiness failures.
 
-## Build and use
+## Install
+
+Each [release](https://github.com/papercutlabs/quark-components/releases) carries one archive per package and their SHA-256 sums. The packages are not on the npm registry, so install them by the archive's address. React and Ant Design are peers of the two visual packages:
+
+```sh
+R=https://github.com/papercutlabs/quark-components/releases/download/v0.2.0
+npm install $R/pcl-quark-ui-0.2.0.tgz $R/pcl-quark-web-0.2.0.tgz \
+  react@19 react-dom@19 antd@6 @ant-design/cssinjs@2 @ant-design/icons@6
+npm install --save-dev $R/pcl-quark-check-0.2.0.tgz
+```
+
+The lockfile records each archive's hash, and a published archive never changes. `@pcl/quark-web` needs `@pcl/quark-ui` installed with it; `@pcl/quark-check` needs neither.
+
+The [UI API](packages/ui/README.md), [web controls](packages/web/README.md) and [checker configuration](packages/check/README.md) describe what each package offers.
+
+## Build from source
 
 Use Node 20 or later and pnpm 10.30.1:
 
@@ -14,12 +29,13 @@ Use Node 20 or later and pnpm 10.30.1:
 pnpm install --frozen-lockfile
 pnpm build
 pnpm typecheck
+pnpm test
 pnpm test:checker
 pnpm storybook:build
 pnpm pack:packages
 ```
 
-The archives in `artifacts/` can be installed together in an application's package manager. React and Ant Design are peers of the visual packages. The [UI API](packages/ui/README.md), [web controls](packages/web/README.md) and [checker configuration](packages/check/README.md) describe their exports. Storybook is built locally under `packages/ui/storybook-static`.
+`pnpm test:checker` opens pages in Google Chrome, or in the browser the `CHROME` environment variable names. `pnpm pack:packages` builds and writes the three archives to `artifacts/`. Storybook is built under `packages/ui/storybook-static`.
 
 For React, wrap components in `ThemeProvider`. For a page without React, load a generated theme followed by `@pcl/quark-ui/quark.css`. `StatusPill` uses Ant's Badge; `q-status` and the retained `q-pill` classes draw a status dot beside text.
 

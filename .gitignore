@@ -3,3 +3,4 @@ dist/
 packages/*/dist/
 packages/ui/storybook-static/
 *.tgz
+artifacts/
