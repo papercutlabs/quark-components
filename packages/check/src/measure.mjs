@@ -1628,8 +1628,9 @@ export function measure(opts) {
     }
   }
 
-  // left-stripe: a box whose left border is 2px or more wider than its other borders, or another colour from them;
-  // an inset shadow on its left side only; or a ::before or ::after of 6px or less spanning its height at its left
+  // left-stripe: a box whose left border is 2px or more wider than its other borders, or another colour from them
+  // (a left border with no hue, its red, green and blue within 24 of each other, is a separator, such as PickOrAdd's
+  // line-coloured rule beside its fields, and is not read); an inset shadow on its left side only; or a ::before or ::after of 6px or less spanning its height at its left
   // edge. A focus ring, a selection, a control's state, a quotation, separators, tables and chart marks are not read.
   if (on.has("left-stripe")) {
     const NOT = `${STATE}, ${CONTROLS}, blockquote, hr, .ant-divider, [role=separator], table, svg, .ant-menu, .ant-tabs, .ant-steps, .ant-timeline, .ant-anchor`;
@@ -1641,8 +1642,11 @@ export function measure(opts) {
       const w = (s) => (/none|hidden/.test(prop(cs, `border-${s}-style`)) ? 0 : px(prop(cs, `border-${s}-width`)));
       const left = w("left");
       const others = ["top", "right", "bottom"];
+      const rgb = cs.borderLeftColor.match(/^rgba?\(\s*(\d+)[ ,]+(\d+)[ ,]+(\d+)/)?.slice(1).map(Number);
+      const neutral = rgb && Math.max(...rgb) - Math.min(...rgb) <= 24;
       let stripe = 0;
-      if (left >= 2 && others.every((s) => left >= w(s) + 2) && alpha(cs.borderLeftColor) > 0) stripe = left;
+      if (neutral) stripe = 0;
+      else if (left >= 2 && others.every((s) => left >= w(s) + 2) && alpha(cs.borderLeftColor) > 0) stripe = left;
       else if (left >= 2 && others.every((s) => w(s) > 0) && others.some((s) => prop(cs, `border-${s}-color`) !== cs.borderLeftColor)) stripe = left;
       if (!stripe && /inset/.test(cs.boxShadow)) {
         const m = cs.boxShadow.split(/,(?![^(]*\))/).find((l) => /inset/.test(l) && alpha(l.match(/(rgba?|color)\([^)]*\)/)?.[0] ?? "black") > 0);

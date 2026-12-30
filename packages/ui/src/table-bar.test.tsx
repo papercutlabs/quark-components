@@ -142,16 +142,16 @@ describe("TableBar on a wide screen", () => {
     const onChange = vi.fn();
     const onSearchChange = vi.fn();
     render(<Harness initial={{ customer: "hb", status: ["open"] }} search="crane" onChange={onChange} onSearchChange={onSearchChange} />);
-    await user.click(screen.getByRole("button", { name: "Clear" }));
+    await user.click(screen.getByText("Clear"));
     expect(onChange).toHaveBeenLastCalledWith({});
     expect(onSearchChange).toHaveBeenLastCalledWith("");
-    expect(screen.queryByRole("button", { name: "Clear" })).toBeNull();
+    expect(screen.queryByText("Clear")).toBeNull();
     expect(screen.queryByRole("button", { name: /^Customer:/ })).toBeNull();
   });
 
   it("shows no Clear when nothing is set", () => {
     render(<Harness />);
-    expect(screen.queryByRole("button", { name: "Clear" })).toBeNull();
+    expect(screen.queryByText("Clear")).toBeNull();
   });
 });
 

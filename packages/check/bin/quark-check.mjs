@@ -11,7 +11,7 @@ import { configDigest, mergeShards, parseShard, ShardError } from "../src/shard.
 
 const HELP = `quark-check: checks an app's rendered screens against the accepted Quark rules.
 
-Usage: quark-check --config quark.check.json [--json out.json] [--screenshots dir] [--only regex] [--shard i/n] [--quiet]
+Usage: quark-check --config quark.check.json [--json out.json] [--screenshots dir] [--only regex] [--shard i/n] [--app-url URL] [--quiet]
        quark-check --config quark.check.json --merge [--json out.json] shard-1.json shard-2.json ...
 
   --config       the app's config: how to reach the app, logins, screens, widths, rule levels, exceptions
@@ -19,6 +19,9 @@ Usage: quark-check --config quark.check.json [--json out.json] [--screenshots di
   --screenshots  save each screen at each width, offending elements outlined, into this directory
   --only         check only the screens whose name matches this regular expression
   --quiet        print only the summary, not each screen as it is measured
+  --app-url      with app.start: reach the app at this URL instead of app.start.url, and start it with QUARK_CHECK_URL set
+                 to it, so several runs can each start their own copy of the app on their own port from one config file.
+                 The config's digest is still computed over the file, so shards of such runs merge as before
   --shard        check only shard i of n: screen k of the run's list (after --only) is in shard (k mod n) + 1.
                  Write each shard's --json; a shard does not judge stale exceptions
   --merge        put the --json files of every shard of one run back together and judge them as one
@@ -36,9 +39,13 @@ ${RULES.map((r) => `  ${r.id.padEnd(19)} ${r.title}${r.phoneOnly ? " (phones)" :
 
 let args;
 try {
-  args = parseArgs({ options: { config: { type: "string" }, json: { type: "string" }, screenshots: { type: "string" }, only: { type: "string" }, quiet: { type: "boolean" }, shard: { type: "string" }, merge: { type: "boolean" }, help: { type: "boolean", short: "h" } }, allowPositionals: true });
+  args = parseArgs({ options: { config: { type: "string" }, json: { type: "string" }, screenshots: { type: "string" }, only: { type: "string" }, quiet: { type: "boolean" }, shard: { type: "string" }, "app-url": { type: "string" }, merge: { type: "boolean" }, help: { type: "boolean", short: "h" } }, allowPositionals: true });
   if (!args.values.merge && args.positionals.length) throw new Error(`unexpected argument "${args.positionals[0]}"; only --merge takes files`);
   if (args.values.merge && (args.values.shard || args.values.only || args.values.screenshots)) throw new Error("--merge takes no --shard, --only or --screenshots; it judges the shards' own results");
+  if (args.values["app-url"] !== undefined) {
+    if (args.values.merge) throw new Error("--merge takes no --app-url; it starts no app");
+    try { if (!/^https?:$/.test(new URL(args.values["app-url"]).protocol)) throw 0; } catch { throw new Error(`--app-url "${args.values["app-url"]}" is not an http or https URL`); }
+  }
   if (args.values.merge && !args.positionals.length) throw new Error("--merge was given no shard files");
 } catch (e) {
   console.error(`quark-check refused the arguments: ${e.message}. Fix: see quark-check --help`);
@@ -83,7 +90,7 @@ if (args.merge) {
 const startedAt = new Date().toISOString();
 let results, screens, wallMs;
 try {
-  ({ results, screens, wallMs } = await run(config, { only: args.only ? new RegExp(args.only) : null, shard, screenshots: args.screenshots, log: args.quiet ? () => {} : (m) => console.error(m) }));
+  ({ results, screens, wallMs } = await run(config, { only: args.only ? new RegExp(args.only) : null, shard, appUrl: args["app-url"], screenshots: args.screenshots, log: args.quiet ? () => {} : (m) => console.error(m) }));
 } catch (e) {
   if (e instanceof ConfigError) { console.error(e.message); process.exit(2); }
   console.error(`quark-check could not run: ${e.message}`);

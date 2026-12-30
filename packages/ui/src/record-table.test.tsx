@@ -106,7 +106,7 @@ describe("RecordTable", () => {
         <RecordTable<Person> rowKey="id" dataSource={many} columns={[{ title: "Name", dataIndex: "name" }]} pagination={{ pageSize: 5 }} onChange={onChange} phone={{ primary: "name", href: (p) => `/people/${p.id}` }} />
       </ThemeProvider>,
     );
-    fireEvent.click(screen.getByTitle("2"));
+    fireEvent.click(within(screen.getByTitle("2")).getByText("2"));
     expect(onChange).toHaveBeenCalledTimes(1);
     expect(onChange.mock.calls[0]![0]).toMatchObject({ current: 2, pageSize: 5 });
     expect(onChange.mock.calls[0]![3]).toMatchObject({ action: "paginate" });
@@ -186,7 +186,7 @@ describe("RecordTable's phone paging and states", () => {
   it("shows the last page when the data shrinks under the current page", () => {
     screenWidth(390);
     const { rerender } = list({ dataSource: people(25), pagination: { pageSize: 10 } });
-    fireEvent.click(screen.getByTitle("3"));
+    fireEvent.click(within(screen.getByTitle("3")).getByText("3"));
     expect(screen.getAllByRole("link").map((a) => a.textContent)).toEqual(people(5, 20).map((p) => p.name));
     rerender(
       <ThemeProvider>

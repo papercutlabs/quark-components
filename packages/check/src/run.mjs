@@ -38,8 +38,9 @@ function serveDir(root) {
   return new Promise((ok) => server.listen(0, "127.0.0.1", () => ok({ base: `http://127.0.0.1:${server.address().port}`, stop: async () => server.close() })));
 }
 
-async function startCommand(start, log) {
-  const child = spawn(start.command, { cwd: start.cwd, env: { ...process.env, ...(start.env ?? {}) }, shell: true, detached: true, stdio: ["ignore", "pipe", "pipe"] });
+async function startCommand(start, log, appUrl) {
+  const url0 = appUrl ?? start.url;
+  const child = spawn(start.command, { cwd: start.cwd, env: { ...process.env, ...(start.env ?? {}), ...(appUrl ? { QUARK_CHECK_URL: appUrl } : {}) }, shell: true, detached: true, stdio: ["ignore", "pipe", "pipe"] });
   let output = "";
   child.stdout.on("data", (d) => (output = (output + d).slice(-4000)));
   child.stderr.on("data", (d) => (output = (output + d).slice(-4000)));
@@ -49,7 +50,7 @@ async function startCommand(start, log) {
     await new Promise((r) => { child.once("exit", r); setTimeout(r, 5000); });
     try { process.kill(-child.pid, "SIGKILL"); } catch {}
   };
-  const url = new URL(start.readyPath ?? "/", start.url).href;
+  const url = new URL(start.readyPath ?? "/", url0).href;
   const deadline = Date.now() + (start.timeoutMs ?? 120000);
   for (;;) {
     if (child.exitCode !== null) throw new Error(`the app's start command exited (${child.exitCode}) before ${url} answered. Its last output:\n${output}`);
@@ -59,13 +60,14 @@ async function startCommand(start, log) {
     await new Promise((r) => setTimeout(r, 250)); // polling a condition, not a fixed wait
   }
   log(`started the app: ${start.command}`);
-  return { base: start.url, stop };
+  return { base: url0, stop };
 }
 
 /** The app's base URL and a stop function. */
-async function reachApp(app, log) {
+async function reachApp(app, log, appUrl) {
+  if (appUrl && !app.start) throw new ConfigError([`quark-check refused --app-url: the config has no app.start, and --app-url replaces the URL of the server app.start starts (app.baseUrl is not replaced). Fix: drop --app-url to use app.baseUrl, or replace app.baseUrl with app.start`]);
   if (app.baseUrl) return { base: app.baseUrl, stop: async () => {} };
-  if (app.start) return startCommand(app.start, log);
+  if (app.start) return startCommand(app.start, log, appUrl);
   if (app.storybook.url) return { base: app.storybook.url, stop: async () => {} };
   if (!existsSync(join(app.storybook.dir, "index.json"))) throw new Error(`${app.storybook.dir} has no index.json; build Storybook first`);
   return serveDir(app.storybook.dir);
@@ -154,12 +156,15 @@ const OUTLINE = "[data-quark-check] { outline: 3px solid #d0021b !important; out
 /**
  * With shard ({ index, count }), only that shard's screens are visited; screens is still the whole list
  * the shards split, so a merge can prove every screen was measured once.
+ * An optional caller-owned browser shares startup only; each render still gets its own isolated context.
+ * A caller with an explicit readiness contract can supply readiness(page, network, timeoutMs, timing, config).
+ * The caller closes that browser. Without it, run launches and closes its own browser as before.
  * @returns {Promise<{ results: Array<{ screen, title, width, phone, expectFail, found?, error?, notes, shot?, timings }>, screens: string[] }>}
  */
-export async function run(config, { only, shard, screenshots, log = () => {} } = {}) {
+export async function run(config, { only, shard, appUrl, screenshots, log = () => {}, browser: suppliedBrowser, readiness = waitReady } = {}) {
   const runStart = performance.now();
-  const app = await reachApp(config.app, log);
-  const browser = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME, headless: true } : { channel: "chrome", headless: true });
+  const app = await reachApp(config.app, log, appUrl);
+  const browser = suppliedBrowser ?? await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME, headless: true } : { channel: "chrome", headless: true });
   const results = [];
   let names = [];
   try {
@@ -187,7 +192,7 @@ export async function run(config, { only, shard, screenshots, log = () => {} } =
       const page = await ctx.newPage();
       const net = trackNetwork(page);
       try {
-        for (const step of login.steps) await runStep(page, base, step, vars, () => waitReady(page, net, config.readyTimeoutMs));
+        for (const step of login.steps) await runStep(page, base, step, vars, () => readiness(page, net, config.readyTimeoutMs, undefined, config));
         states[name] = await ctx.storageState();
         log(`logged in: ${name}`);
       } catch (e) {
@@ -216,7 +221,7 @@ export async function run(config, { only, shard, screenshots, log = () => {} } =
         let waited = 0;
         const ready = async () => {
           const t = performance.now();
-          r.notes.push(...(await waitReady(page, net, config.readyTimeoutMs, timings.ready)));
+          r.notes.push(...(await readiness(page, net, config.readyTimeoutMs, timings.ready, config)));
           waited += performance.now() - t;
         };
         // A phase that throws keeps its time, under failed, so no time goes uncounted.
@@ -322,7 +327,7 @@ export async function run(config, { only, shard, screenshots, log = () => {} } =
       }
     }
   } finally {
-    await browser.close();
+    if (!suppliedBrowser) await browser.close();
     await app.stop();
   }
   return { results, screens: names, wallMs: Math.round(performance.now() - runStart) };
