@@ -8,6 +8,8 @@ The main entry exports phone inputs and validation, CodeInput, ThemeProvider, Br
 
 `Chat` has an entry of its own, `@pcl/quark-ui/chat`, because it alone needs `@ant-design/x`, `react-markdown` and `remark-gfm`. An application without a chat installs none of them, and its script does not grow.
 
+Give `Chat` the whole pane. Its messages and its input are at most 720 pixels wide in the middle, or `maxWidth`, and the wheel and the scroll bar work at the pane's edge.
+
 A person's pictures stand small above their words. Give each file's `width` and `height` in pixels, so that its place has its shape before it arrives.
 
 `onNewestInView` says whether the newest message is in view. `show(key)` on the `ref` brings a message to the top of the view, and `show()` goes to the newest. Times follow the device unless `ThemeProvider` has `messages={{ timeZone: "Asia/Singapore" }}`, and `intl: "en-GB"` there gives 24 hours.
