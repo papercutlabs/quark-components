@@ -115,7 +115,7 @@ describe("Chat", () => {
       expect(load).toHaveBeenCalledTimes(3);
     });
 
-    it("asks once while a load is under way, and again on the next scroll after one that brought nothing", async () => {
+    it("asks once while a load is under way, and after one that brought nothing when somebody scrolls up, also where nothing can move", async () => {
       let settle = () => {};
       const onEarlier = vi.fn(() => new Promise<void>((done) => (settle = done)));
       show({ messages: some(0, 2), onEarlier });
@@ -123,8 +123,39 @@ describe("Chat", () => {
       expect(onEarlier).toHaveBeenCalledOnce();
       await act(async () => settle());
       expect(onEarlier).toHaveBeenCalledOnce();
-      scroll(0);
+      fireEvent.wheel(screen.getByText("0"), { deltaY: -100 });
       expect(onEarlier).toHaveBeenCalledTimes(2);
+    });
+
+    it("does not ask for the same messages again between their arrival and their drawing", async () => {
+      let arrive = () => {};
+      const asked: number[] = [];
+      function App() {
+        const [start, setStart] = useState(90);
+        const load = async () => {
+          asked.push(start);
+          await new Promise<void>((done) => (arrive = done));
+          setStart(start - 10);
+        };
+        return <Chat messages={some(start, 100)} onSend={async () => undefined} onEarlier={load} />;
+      }
+      renderUi(<App />);
+      scroll(-600);
+      await act(async () => {
+        arrive();
+        for (let i = 0; i < 5; i++) await null; // the load has settled, and React draws when this ends
+        scroll(-600);
+      });
+      expect(asked).toEqual([90]);
+      await act(async () => scroll(-1600));
+      expect(asked).toEqual([90, 80]);
+    });
+
+    it("leaves the first messages to the app", () => {
+      const onEarlier = vi.fn(async () => undefined);
+      show({ onEarlier });
+      fireEvent.wheel(screen.getByRole("log"));
+      expect(onEarlier).not.toHaveBeenCalled();
     });
   });
 

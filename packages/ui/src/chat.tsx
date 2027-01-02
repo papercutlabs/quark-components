@@ -72,12 +72,16 @@ export type ChatProps = {
    * the same array while they change, and the list is not drawn again for each letter.
    */
   text?: string;
-  /** What the input now holds: after each change, and "" once a message is sent. */
+  /**
+   * What the input now holds: after each change, and "" once a message is sent. That one can come after the person has
+   * moved to another conversation, so keep the words by conversation: `setDrafts((now) => ({ ...now, [id]: next }))`.
+   */
   onTextChange?: (text: string) => void;
   /**
-   * Loads older messages and puts them at the start of `messages`. Given only while there are any. Called when less than a
-   * screen is left above, and not again until this settles. What is being read stays where it is when they come in. After
-   * a load that brought nothing, the next scroll asks again.
+   * Loads older messages and puts them at the start of `messages`, by an ordinary state update before it settles. Given
+   * only while there are any. Called when there are messages and less than a screen is left above, and not again until this
+   * settles. What is being read stays where it is when they come in. After a load that brought nothing, scrolling up asks
+   * again.
    */
   onEarlier?: () => Promise<unknown>;
   /** Opens a file on a message. Without it a file is not a control. A picture opens by itself. */
@@ -400,9 +404,49 @@ const Body = memo(function Body({ message: m, onOpenFile }: { message: ChatMessa
   return m.files?.some((f) => f.image) ? <ImageGroup>{body}</ImageGroup> : body; // one lightbox for a message's pictures
 });
 
+/**
+ * What is being read stays where it is, whatever grows above or below it: older messages, a picture that arrives late, a
+ * new answer. Ant Design X holds the list's distance from its top instead, which is right only for what grows below.
+ * At the newest message nothing is held, so the next one comes into view.
+ */
+function useHeldPlace() {
+  const list = useRef<ComponentRef<typeof Bubble.List>>(null);
+  const held = useRef<{ message: Element; top: number }>(undefined);
+  const top = (e: Element) => e.getBoundingClientRect().top;
+  const hold = (box: Element) => {
+    held.current = undefined;
+    if (box.scrollTop > -10) return; // the same 10 pixels that Ant counts as the end
+    const messages = box.lastElementChild!.children;
+    const start = top(box);
+    // The first message that begins in view, or the one that fills the view.
+    let [from, to] = [0, messages.length];
+    while (from < to) {
+      const mid = (from + to) >> 1;
+      if (top(messages[mid]!) < start) from = mid + 1;
+      else to = mid;
+    }
+    const next = messages[from];
+    const message = next && top(next) < start + box.clientHeight ? next : messages[from - 1];
+    if (message) held.current = { message, top: top(message) - start };
+  };
+  useEffect(() => {
+    const box = list.current!.nativeElement.querySelector(".qr-chat__scroll")!;
+    const observer = new ResizeObserver(() => {
+      if (!held.current?.message.isConnected) return;
+      const moved = top(held.current.message) - top(box) - held.current.top;
+      if (Math.abs(moved) >= 1) box.scrollTop += moved;
+      box.dispatchEvent(new Event("scroll")); // so that Ant holds this place too, whichever of the two comes first
+    });
+    observer.observe(box.lastElementChild!);
+    return () => observer.disconnect();
+  }, []);
+  return { list, hold };
+}
+
 /** The messages. Apart from the input, and drawn again only when they change, not on every letter typed. */
 const Messages = memo(function Messages({ messages, working, agent, onOpenFile, onScroll }: Pick<ChatProps, "messages" | "working" | "agent" | "onOpenFile"> & { onScroll: () => void }) {
   const words = useQuarkMessages().chat;
+  const { list, hold } = useHeldPlace();
   const items: BubbleItemType[] = messages.map((m) => {
     const agent = m.from === "agent";
     return {
@@ -431,7 +475,17 @@ const Messages = memo(function Messages({ messages, working, agent, onOpenFile, 
         </span>
       ),
     });
-  return <Bubble.List items={items} classNames={SCROLL} onScroll={onScroll} />;
+  return (
+    <Bubble.List
+      ref={list}
+      items={items}
+      classNames={SCROLL}
+      onScroll={(e) => {
+        hold(e.currentTarget);
+        onScroll();
+      }}
+    />
+  );
 });
 const SCROLL = { scroll: "qr-chat__scroll" };
 
@@ -463,28 +517,27 @@ export function Chat({ messages, working = false, agent, onSend, text: held, onT
   // The list is drawn from its end: its scrollTop is 0 at the newest message, and below 0 further up.
   const box = () => log.current?.querySelector(".qr-chat__scroll");
   const first = messages[0]?.key;
-  const oldest = useRef(first);
-  const asking = useRef(false);
+  // Loads asked for, and loads settled. The second is state, so it is counted once the messages that came are drawn:
+  // until then the app's handler is still the one that loads the same ones.
+  const asks = useRef<{ made: number; done: number; above?: string }>({ made: 0, done: 0 });
+  const [settled, setSettled] = useState(0);
   const earlier = useSteady(async () => {
     const at = box();
-    if (!onEarlier || asking.current || !at || at.scrollHeight - at.clientHeight + at.scrollTop >= at.clientHeight) return;
-    asking.current = true;
+    if (!onEarlier || first === undefined || asks.current.made > asks.current.done || !at || at.scrollHeight - at.clientHeight + at.scrollTop >= at.clientHeight) return;
+    asks.current.made++;
+    asks.current.above = first;
     try {
       await onEarlier();
     } finally {
-      asking.current = false;
+      setSettled((now) => now + 1);
     }
-    if (oldest.current !== first) void earlier(); // they came in, and may not fill a screen
   })!;
-  useLayoutEffect(() => {
-    if (oldest.current === first) return;
-    oldest.current = first;
-    // When the list grows, Ant Design X holds its distance from the top, which is right for a new message at the end.
-    // Older ones come in at the top, and the browser has kept the place: this makes it the one Ant holds.
-    box()?.dispatchEvent(new Event("scroll"));
-  }, [first]);
+  useLayoutEffect(() => void (asks.current.done = settled), [settled]);
   const hasEarlier = !!onEarlier;
-  useEffect(() => void earlier(), [earlier, first, hasEarlier]);
+  useEffect(() => {
+    // What came in may not fill a screen. After a load that brought nothing, the person asks again by scrolling.
+    if (asks.current.above !== first) void earlier();
+  }, [earlier, first, hasEarlier, settled]);
 
   const attach = (files: Iterable<File>) => {
     const more = Array.from(files, (file) => ({ key: nextKey.current++, file }));
@@ -526,7 +579,17 @@ export function Chat({ messages, working = false, agent, onSend, text: held, onT
   return (
     <OpenLink.Provider value={openLink}>
       <div className={["qr-chat", className].filter(Boolean).join(" ")} style={style} {...drop}>
-        <div ref={log} className="qr-chat__list" role="log" aria-label={words.messages} aria-busy={onStop ? true : undefined}>
+        <div
+          ref={log}
+          className="qr-chat__list"
+          // At the very top, or in a list shorter than its place, scrolling up moves nothing, so there is no scroll event.
+          onWheel={earlier}
+          onTouchMove={earlier}
+          onKeyDown={earlier}
+          role="log"
+          aria-label={words.messages}
+          aria-busy={onStop ? true : undefined}
+        >
           {messages.length === 0 && !working && empty ? <div className="qr-chat__empty">{empty}</div> : <Messages messages={messages} working={working} agent={agent} onOpenFile={openFile} onScroll={earlier} />}
         </div>
         <div className={over ? "qr-chat__input qr-chat__input--over" : "qr-chat__input"}>
