@@ -220,6 +220,28 @@ describe("Chat", () => {
     expect(onOpenFile).toHaveBeenCalledExactlyOnceWith(file);
   });
 
+  it("keeps the focus in the input when a button under it is pressed", async () => {
+    const { onSend, input } = show({ onStop: vi.fn() });
+    await userEvent.type(input, "Hello");
+    await userEvent.click(screen.getByRole("button", { name: "Stop" }));
+    expect(input).toHaveFocus();
+    await userEvent.click(screen.getByRole("button", { name: "Send" }));
+    expect(onSend).toHaveBeenCalledOnce();
+    expect(input).toHaveFocus();
+  });
+
+  it("shows a person's files above their words, as the input did, and an agent's below", () => {
+    const files = [{ key: "p", name: "yard.png", image: true, src: "blob:yard" }, { key: "s", name: "slip.pdf" }];
+    show({ messages: [{ ...answer("Question"), key: "q", from: "person", files }, { ...answer("Answer"), files }] });
+    expect(screen.getByRole("log")).toHaveTextContent(/slip\.pdf.*Question.*Answer.*slip\.pdf/);
+  });
+
+  it("gives a person's small picture its own shape before it arrives, within limits", () => {
+    const sizes = [[1600, 900], [400, 4000], [4000, 400], []];
+    show({ messages: [{ ...answer("Here"), from: "person", files: sizes.map(([width, height], i) => ({ key: String(i), name: String(i), image: true, src: `blob:${i}`, width, height })) }] });
+    expect(screen.getAllByRole("img").filter((i) => i.tagName === "IMG").map((i) => `${i.style.width} ${i.style.height}`)).toEqual(["171px 96px", "48px 96px", "288px 48px", "128px 96px"]);
+  });
+
   it("names a picture whose address is not known yet, and shows where a picture came from", () => {
     show({ messages: [{ ...answer("Here"), files: [{ key: "p", name: "yard.png", image: true, note: "Yard folder" }] }] });
     expect(screen.getByRole("img", { name: "yard.png" })).toBeInTheDocument();

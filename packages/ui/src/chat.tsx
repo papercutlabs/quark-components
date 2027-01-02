@@ -22,7 +22,7 @@ export type ChatFile = {
   src?: string;
   /** A few words about the file, such as where the agent read it. */
   note?: string;
-  /** A picture's own size in pixels. An answer that shows it keeps its place until it arrives. */
+  /** A picture's own size in pixels. It gives the picture's place its shape before it arrives. Without it a small one has a place of 4 to 3. */
   width?: number;
   height?: number;
   /** A picture that could not be loaded. Its place says so. */
@@ -110,6 +110,8 @@ const CHAT_CSS = `
 .qr-chat__working { display: inline-flex; align-items: center; gap: var(--q-space-2); color: var(--q-color-muted); }
 .qr-chat__files { display: flex; flex-wrap: wrap; gap: var(--q-space-2); margin: 0; padding: 0; list-style: none; }
 .qr-chat__files > li { max-width: 100%; }
+.qr-chat__files--small .qr-image { overflow: hidden; padding: 0; }
+.qr-chat__files--small .ant-skeleton { margin: 1px; }
 .qr-chat__file { display: inline-flex; align-items: center; gap: var(--q-space-2); box-sizing: border-box; max-width: 100%; min-height: var(--q-control-height); margin: 0; padding: var(--q-space-1) var(--q-control-space-sm); border: 1px solid var(--q-color-line); border-radius: var(--q-radius-control); background: var(--q-color-surface); color: var(--q-color-ink); font: inherit; text-align: start; }
 button.qr-chat__file { cursor: pointer; }
 button.qr-chat__file:hover { border-color: var(--q-control-border-hover); }
@@ -143,7 +145,8 @@ button.qr-chat__file:focus-visible { outline: 2px solid var(--q-color-primary); 
 .qr-chat__original:hover { color: var(--q-control-link-hover); }
 .qr-chat__original:focus-visible { outline: 2px solid var(--q-color-primary); outline-offset: 1px; }
 .qr-chat__failed { color: var(--q-color-muted); }
-.qr-chat__send { display: inline-flex; align-items: center; gap: var(--q-space-2); }
+.qr-chat__row { display: flex; align-items: center; gap: var(--q-space-2); }
+.qr-chat__row > :first-child { margin-inline-end: auto; }
 .qr-chat__wide { overflow-x: auto; }
 .qr-chat__wide:focus-visible { outline: 2px solid var(--q-color-primary); outline-offset: 1px; }
 .qr-chat__wide pre { width: fit-content; margin: 0; }
@@ -165,8 +168,24 @@ button.qr-chat__file:focus-visible { outline: 2px solid var(--q-color-primary); 
 const PERSON = { content: { background: "color-mix(in srgb, var(--q-color-primary) 14%, var(--q-color-surface))" } };
 const AGENT = { root: { paddingInlineEnd: 0 }, body: { width: "100%" }, content: { width: "100%", padding: 0, minHeight: 0 }, footer: { width: "100%" } };
 
-/** The width and height a picture on a message is given, so that nothing moves when it arrives. */
+/** The width and height a picture under an answer is given, so that nothing moves when it arrives. */
 const PICTURE = { width: 200, height: 150 };
+
+/**
+ * A person's own picture is small, because they know it and a click opens it. It fits 288 by 96 pixels in its own shape,
+ * so several stand in a row, and no side is under 48, for a finger.
+ */
+function small({ width = 4, height = 3 }: ChatFile) {
+  const scale = Math.min(288 / width, 96 / height);
+  return { width: Math.max(48, Math.round(width * scale)), height: Math.max(48, Math.round(height * scale)) };
+}
+
+/** Inline, because Ant Design X's styles sit in a cascade layer over Quark's. */
+const INPUT = {
+  content: { paddingBlock: "var(--q-space-2) 0" },
+  input: { fontSize: "var(--qr-chat-input-size)" },
+  footer: { padding: "0 var(--q-space-2) var(--q-space-2)" },
+};
 
 const OpenLink = createContext<ChatProps["onOpenLink"]>(undefined);
 const InsideLink = createContext(false);
@@ -346,19 +365,22 @@ function Thumb({ file }: { file: File }) {
   return src ? <img className="qr-chat__thumb" src={src} alt="" /> : <span className="qr-chat__thumb" />;
 }
 
-function Files({ files, onOpen }: { files: ChatFile[]; onOpen: ChatProps["onOpenFile"] }) {
+function Files({ files, person, onOpen }: { files: ChatFile[]; person?: boolean; onOpen: ChatProps["onOpenFile"] }) {
   const pictures = files.filter((f) => f.image);
   const others = files.filter((f) => !f.image);
   return (
     <>
       {pictures.length > 0 && (
-        <ul className="qr-chat__files">
-          {pictures.map((f) => (
-            <li key={f.key}>
-              {f.src ? <Image src={f.src} alt={f.name} fill {...PICTURE} style={{ objectFit: "contain" }} /> : <NoPicture file={f} style={PICTURE} />}
-              {(f.failed || f.note) && <div className="qr-chat__note qr-chat__note--picture">{[f.failed && f.name, f.note].filter(Boolean).join(" · ")}</div>}
-            </li>
-          ))}
+        <ul className={person ? "qr-chat__files qr-chat__files--small" : "qr-chat__files"}>
+          {pictures.map((f) => {
+            const place = person ? small(f) : PICTURE;
+            return (
+              <li key={f.key}>
+                {f.src ? <Image src={f.src} alt={f.name} fill {...place} style={{ objectFit: "contain" }} /> : <NoPicture file={f} style={place} />}
+                {(f.failed || f.note) && <div className="qr-chat__note qr-chat__note--picture">{[f.failed && f.name, f.note].filter(Boolean).join(" · ")}</div>}
+              </li>
+            );
+          })}
         </ul>
       )}
       {others.length > 0 && (
@@ -393,12 +415,14 @@ function useSteady<A extends unknown[], R>(handler: ((...args: A) => R) | undefi
 /** What a message holds. Drawn again only when that message changes, not for each piece of the answer being written. */
 const Body = memo(function Body({ message: m, onOpenFile }: { message: ChatMessage; onOpenFile: ChatProps["onOpenFile"] }) {
   const agent = m.from === "agent";
-  const below = m.files?.filter((f) => !(agent && shown(m.text, f))) ?? [];
+  // A person's files stand above their words, as they did in the input. An agent's stand below, where its text does not show them.
+  const rest = m.files?.filter((f) => !(agent && shown(m.text, f))) ?? [];
+  const files = rest.length > 0 && <Files files={rest} person={!agent} onOpen={onOpenFile} />;
   const body = (
     <div className="qr-chat__body">
-      {agent && m.work}
+      {agent ? m.work : files}
       {m.text && (agent ? <Answer text={m.text} files={m.files} onOpen={onOpenFile} /> : <div className="qr-chat__typed">{m.text}</div>)}
-      {below.length > 0 && <Files files={below} onOpen={onOpenFile} />}
+      {agent && files}
     </div>
   );
   return m.files?.some((f) => f.image) ? <ImageGroup>{body}</ImageGroup> : body; // one lightbox for a message's pictures
@@ -609,7 +633,7 @@ export function Chat({ messages, working = false, agent, onSend, text: held, onT
               }
             }}
             readOnly={sending}
-            styles={{ input: { fontSize: "var(--qr-chat-input-size)" } }} // inline, because Ant Design X's styles sit in a cascade layer over Quark's
+            styles={INPUT}
             placeholder={placeholder ?? words.message}
             aria-label={placeholder ?? words.message}
             header={
@@ -635,14 +659,14 @@ export function Chat({ messages, working = false, agent, onSend, text: held, onT
                 </ul>
               )
             }
-            prefix={
-              <Tooltip title={words.attach}>
-                <Button ref={attachButton} type="text" icon={<PaperClipOutlined />} aria-label={words.attach} disabled={sending} onClick={() => picker.current?.click()} />
-              </Tooltip>
-            }
-            // Ant's own send button: its state is what lets Enter send.
-            suffix={(_, { components: { SendButton } }) => (
-              <span className="qr-chat__send">
+            suffix={false}
+            // Under the words, which have the whole width this way. A press here leaves the focus in the input, so a phone's
+            // keyboard stays. Ant's own send button: its state is what lets Enter send.
+            footer={(_, { components: { SendButton } }) => (
+              <div className="qr-chat__row" onMouseDown={(e) => e.preventDefault()}>
+                <Tooltip title={words.attach}>
+                  <Button ref={attachButton} type="text" icon={<PaperClipOutlined />} aria-label={words.attach} disabled={sending} onClick={() => picker.current?.click()} />
+                </Tooltip>
                 {onStop && (
                   <Button
                     onClick={() => {
@@ -656,7 +680,7 @@ export function Chat({ messages, working = false, agent, onSend, text: held, onT
                 <Tooltip title={words.send}>
                   <SendButton shape="default" aria-label={words.send} loading={sending} disabled={nothing} />
                 </Tooltip>
-              </span>
+              </div>
             )}
           />
           <input

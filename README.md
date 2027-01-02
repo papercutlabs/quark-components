@@ -11,10 +11,10 @@ Quark provides reusable React components, token themes, plain CSS controls and a
 Each [release](https://github.com/papercutlabs/quark-components/releases) carries one archive per package and their SHA-256 sums. The packages are not on the npm registry, so install them by the archive's address. React and Ant Design are peers of the two visual packages:
 
 ```sh
-R=https://github.com/papercutlabs/quark-components/releases/download/v0.6.5
-npm install $R/pcl-quark-ui-0.6.5.tgz $R/pcl-quark-web-0.6.5.tgz \
+R=https://github.com/papercutlabs/quark-components/releases/download/v0.7.0
+npm install $R/pcl-quark-ui-0.7.0.tgz $R/pcl-quark-web-0.7.0.tgz \
   react@19 react-dom@19 antd@6 @ant-design/icons@6
-npm install --save-dev $R/pcl-quark-check-0.6.5.tgz
+npm install --save-dev $R/pcl-quark-check-0.7.0.tgz
 ```
 
 Leave `@ant-design/cssinjs` out of the line: `antd` brings the version it needs, and Quark uses that one. An application that names it can get a second, newer copy, and Ant Design then writes its icon style outside Quark's cascade layer. `npm ls @ant-design/cssinjs` should show one version; if it shows two, run `npm uninstall @ant-design/cssinjs && npm dedupe`.
