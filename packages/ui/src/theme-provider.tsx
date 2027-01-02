@@ -2,7 +2,7 @@
 
 import { StyleProvider } from "@ant-design/cssinjs";
 import { App, ConfigProvider, theme as antTheme, type ConfigProviderProps, type ThemeConfig } from "antd";
-import { createContext, useContext, useEffect, useMemo, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useInsertionEffect, useMemo, type ReactNode } from "react";
 import { linkButtonStyles } from "./action-link.js";
 import { LanguageContext, useQuarkMessages, type QuarkLanguage } from "./language.js";
 import { usePhoneWidth } from "./media.js";
@@ -242,7 +242,8 @@ export function ThemeProvider({ tokens = neutralTokens, children, target, langua
     warnedUnlayered = true;
     console.warn(unlayeredAntWarning(selectors));
   }, []);
-  useEffect(() => {
+  // Before the first picture, and before anything under this measures itself, such as a conversation that opens at a message.
+  useInsertionEffect(() => {
     const root = target ?? (typeof document === "undefined" ? null : document.documentElement);
     if (!root) return;
     applyCssVars(root, tokens);

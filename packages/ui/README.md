@@ -8,7 +8,7 @@ The main entry exports phone inputs and validation, CodeInput, ThemeProvider, Br
 
 `Chat` has an entry of its own, `@pcl/quark-ui/chat`, because it alone needs `@ant-design/x`, `react-markdown` and `remark-gfm`. An application without a chat installs none of them, and its script does not grow.
 
-Give `Chat` the whole pane. Its messages and its input are at most 720 pixels wide in the middle, or `maxWidth`, and the wheel and the scroll bar work at the pane's edge.
+Give `Chat` the whole pane. Its messages and its input are at most 720 pixels wide in the middle, or `maxWidth`, and the wheel and the scroll bar work at the pane's edge. A person's messages stand on a tint of the primary. Where that says something else, such as with a red, give the ground its own colour in the tokens, as `brand.personMessage`, on which the ink reads.
 
 A person's pictures stand small above their words. Give each file's `width` and `height` in pixels, so that its place has its shape before it arrives.
 
@@ -16,7 +16,7 @@ A person's pictures stand small above their words. Give each file's `width` and 
 
 `onNewestInView` says whether the newest message is in view. `show(key)` on the `ref` brings a message to the top of the view, and `show()` goes to the newest. Times follow the device unless `ThemeProvider` has `messages={{ timeZone: "Asia/Singapore" }}`, and `intl: "en-GB"` there gives 24 hours.
 
-A long conversation loads in pieces: give `onEarlier` while there are older messages. `Chat` calls it when less than a screen is left above and not again until its promise settles, and what is being read stays where it is when they come in. Put them in by an ordinary state update before the promise settles, and load the first messages yourself. To keep a draft, hold the words in the input with `text` and `onTextChange` and its files with `files` and `onFilesChange`, by conversation: a send that ends after the person has moved on still empties its own. Keep `messages` the same array while somebody types, or the whole list is drawn for each letter, and give each conversation a `Chat` with a `key` of its own.
+A long conversation loads in pieces: give `onEarlier` while there are older messages. `Chat` calls it when less than a screen is left above and not again until its promise settles, and what is being read stays where it is when they come in. Put them in by an ordinary state update before the promise settles, and load the first messages yourself. To keep a draft, hold the words in the input with `text` and `onTextChange` and its files with `files` and `onFilesChange`, by conversation: a send that ends after the person has moved on still empties its own. Keep `messages` the same array while somebody types, and a message that did not change the same object: then a letter draws none of them, and a message that comes in draws itself alone, however long the conversation is. Give each conversation a `Chat` with a `key` of its own.
 
 Subpaths are `./chat`, `./phone`, `./tokens`, `./messages`, `./zh`, `./neutral.css`, `./pcl.css`, `./quark.css`, `./quark-image.js`, `./tokens/neutral.json`, `./tokens/pcl.json` and `./package.json`.
 

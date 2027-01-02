@@ -63,9 +63,10 @@ export type Tokens = {
   /**
  * One primary colour, plus any other named brand colours the product uses. `link`, when given, is the
  * colour of links and link-style actions (default: the primary), for a primary that is too light for
- * text on the page ground.
+ * text on the page ground. `personMessage`, when given, is the ground of a person's own messages in `Chat` (default: a
+ * tint of the primary), for a primary that says something else there, such as a red. Its text is the ink.
  */
-  brand: { primary: ColourRole & { on: string }; link?: ColourRole & { on?: string } } & Record<string, ColourRole & { on?: string }>;
+  brand: { primary: ColourRole & { on: string }; link?: ColourRole & { on?: string }; personMessage?: ColourRole & { on?: string } } & Record<string, ColourRole & { on?: string }>;
   /** Optional named state colours (a band and the text on it), e.g. stages of a job. */
   states?: Record<string, { band: string; onBand: string }>;
   /** Explicit values for one target, applied after the values derived from the tokens above. */

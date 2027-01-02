@@ -1,9 +1,9 @@
 "use client";
 
 import { CloseOutlined, FileOutlined, PaperClipOutlined } from "@ant-design/icons";
-import { Bubble, Sender, type BubbleItemType } from "@ant-design/x";
+import { Sender } from "@ant-design/x";
 import { Button, Skeleton, Tooltip } from "antd";
-import { Children, createContext, forwardRef, memo, useCallback, useContext, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type ComponentRef, type CSSProperties, type DragEvent, type ReactNode } from "react";
+import { Children, createContext, forwardRef, memo, useCallback, useContext, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type ComponentRef, type CSSProperties, type DragEvent, type ReactNode, type RefCallback } from "react";
 import Markdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { Image, ImageGroup } from "./image.js";
@@ -53,7 +53,10 @@ export type ChatMessage = {
 };
 
 export type ChatProps = {
-  /** The messages, oldest first. A message that changes is a new object in a new array: one changed in place is not drawn again. */
+  /**
+   * The messages, oldest first. A message that changes is a new object in a new array: one changed in place is not drawn
+   * again. Keep the others the same objects, and only the new one is drawn.
+   */
   messages: ChatMessage[];
   /**
    * The agent has a message and has not answered yet: a last row says so. An app that shows the answer as it is written,
@@ -131,19 +134,31 @@ export type ChatHandle = {
   focus: () => void;
 };
 
+// A person's messages are bubbles in the theme's `personMessage`, or a tint of its primary. The theme's own tint of a
+// chosen item is held back until links read on it, which leaves none in some themes, and a person's message has no links.
+// An agent's are plain text across the chat, because answers hold tables and long text.
+//
 // Where the chat is wider than its messages, both sides keep room for the scroll bar, so that the messages stand exactly
 // over the input.
 const CHAT_CSS = `
 .qr-chat { --qr-chat-width: 720px; display: flex; flex-direction: column; gap: var(--q-space-3); box-sizing: border-box; height: 100%; min-height: 0; min-width: 0; font-family: var(--q-font); font-size: var(--q-size-body); line-height: var(--q-control-line-ratio); }
 .qr-chat__list { flex: 1; min-height: 0; container-type: inline-size; }
-.qr-chat__list > * { height: 100%; }
-.qr-chat__scroll > :last-child, .qr-chat__empty { max-width: calc(var(--qr-chat-width) + 2 * var(--q-control-space-xs)); margin-inline: auto; }
+.qr-chat__scroll { display: flex; flex-direction: column-reverse; max-height: 100%; overflow-y: auto; scrollbar-color: var(--q-color-muted) transparent; scrollbar-width: thin; }
+.qr-chat__messages, .qr-chat__empty { box-sizing: border-box; width: 100%; max-width: calc(var(--qr-chat-width) + 2 * var(--q-control-space-xs)); margin-inline: auto; }
+.qr-chat__messages { padding: 0 var(--q-control-space-xs) 10px; }
+.qr-chat__message { display: grid; grid-template-columns: minmax(0, 1fr); padding-block: var(--q-control-space-md); color: color-mix(in srgb, var(--q-color-ink) 88%, transparent); }
+.qr-chat__message--person { grid-template-columns: minmax(0, max-content); justify-content: end; padding-inline-start: 15%; }
+.qr-chat__message > .qr-chat__by { margin-bottom: var(--q-space-1); }
+.qr-chat__message--person > .qr-chat__by { justify-self: end; }
+.qr-chat__message--person > .qr-chat__body { padding: var(--q-control-space-sm) var(--q-control-space-md); border-radius: calc(var(--q-radius-control) * 2); background: var(--q-color-person-message, color-mix(in srgb, var(--q-color-primary) 14%, var(--q-color-surface))); }
+.qr-chat__controls { display: flex; margin-top: var(--q-control-space-md); }
+.qr-chat__message--person > .qr-chat__controls { flex-direction: row-reverse; }
 .qr-chat__by { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--q-space-2); color: var(--q-color-ink); }
 .qr-chat__author { font-weight: var(--q-weight-strong); }
 .qr-chat__at { color: var(--q-color-muted); font-size: var(--q-size-caption); }
-.qr-chat__body { display: flex; flex-direction: column; gap: var(--q-space-3); min-width: 0; }
-.qr-chat__empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--q-space-3); box-sizing: border-box; overflow-y: auto; padding: var(--q-space-4); text-align: center; }
-.qr-chat__typed { white-space: pre-wrap; overflow-wrap: anywhere; }
+.qr-chat__body { display: flex; flex-direction: column; gap: var(--q-space-3); min-width: 0; overflow-wrap: anywhere; }
+.qr-chat__empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--q-space-3); height: 100%; overflow-y: auto; padding: var(--q-space-4); text-align: center; }
+.qr-chat__typed { white-space: pre-wrap; }
 .qr-chat__working { display: inline-flex; align-items: center; gap: var(--q-space-2); color: var(--q-color-muted); }
 .qr-chat__files { display: flex; flex-wrap: wrap; gap: var(--q-space-2); margin: 0; padding: 0; list-style: none; }
 .qr-chat__files > li { max-width: 100%; }
@@ -164,7 +179,7 @@ button.qr-chat__file:focus-visible { outline: 2px solid var(--q-color-primary); 
 .qr-chat__input:has(textarea:focus) { outline: 1px solid var(--q-color-primary); box-shadow: 0 0 0 3px var(--q-control-outline); }
 .qr-chat__input--over { outline: 2px solid var(--q-color-primary); outline-offset: 1px; }
 .qr-chat__pick { display: none; }
-.qr-chat__md { min-width: 0; overflow-wrap: anywhere; }
+.qr-chat__md { min-width: 0; }
 .qr-chat__md > * { margin: 0 0 var(--q-space-3); }
 .qr-chat__md > :last-child { margin-bottom: 0; }
 .qr-chat__md h2, .qr-chat__md h3, .qr-chat__md h4 { font-size: var(--q-size-body); font-weight: var(--q-weight-strong); line-height: inherit; }
@@ -188,7 +203,7 @@ button.qr-chat__file:focus-visible { outline: 2px solid var(--q-color-primary); 
 .qr-chat__wide:focus-visible { outline: 2px solid var(--q-color-primary); outline-offset: 1px; }
 .qr-chat__wide pre { width: fit-content; margin: 0; }
 .qr-chat__wide table { width: max-content; border-collapse: collapse; }
-.qr-chat__wide th, .qr-chat__wide td { padding: var(--q-space-1) var(--q-space-3) var(--q-space-1) 0; border-bottom: 1px solid var(--q-color-line); overflow-wrap: break-word; text-align: start; vertical-align: top; word-break: normal; }
+.qr-chat__wide th, .qr-chat__wide td { padding: var(--q-space-1) var(--q-space-3) var(--q-space-1) 0; border-bottom: 1px solid var(--q-color-line); overflow-wrap: break-word; text-align: start; vertical-align: top; }
 .qr-chat__wide td { max-width: calc(var(--q-layout-column-width) / 2); }
 .qr-chat__wide th { font-weight: var(--q-weight-strong); }
 .qr-chat__md blockquote { padding-inline-start: var(--q-space-6); color: var(--q-color-muted); }
@@ -196,15 +211,6 @@ button.qr-chat__file:focus-visible { outline: 2px solid var(--q-color-primary); 
 @container (min-width: 760px) { .qr-chat__scroll { scrollbar-gutter: stable both-edges; } }
 @media (max-width: 599px) { .qr-chat__file { min-height: var(--q-layout-tap-target); } .qr-chat__input { --qr-chat-input-size: max(16px, var(--q-size-body)); } }
 `;
-
-/**
- * A person's messages are bubbles with a tint of the application's colour. The theme's own tint of a chosen item is held
- * back until links read on it, which leaves none in some themes, and a person's message has no links. An agent's are
- * plain text across the chat, because answers hold tables and long text. Both are set inline, because Ant Design X's
- * styles sit in a cascade layer over Quark's.
- */
-const PERSON = { content: { background: "color-mix(in srgb, var(--q-color-primary) 14%, var(--q-color-surface))" } };
-const AGENT = { root: { paddingInlineEnd: 0 }, body: { width: "100%" }, content: { width: "100%", padding: 0, minHeight: 0 }, footer: { width: "100%" } };
 
 /** The width and height a picture under an answer is given, so that nothing moves when it arrives. */
 const PICTURE = { width: 200, height: 150 };
@@ -461,8 +467,8 @@ function useSteady<A extends unknown[], R>(handler: ((...args: A) => R) | undefi
   return handler && steady;
 }
 
-/** What a message holds. Drawn again only when that message changes, not for each piece of the answer being written. */
-const Body = memo(function Body({ message: m, onOpenFile }: { message: ChatMessage; onOpenFile: ChatProps["onOpenFile"] }) {
+/** What a message holds. */
+function Body({ message: m, onOpenFile }: { message: ChatMessage; onOpenFile: ChatProps["onOpenFile"] }) {
   const agent = m.from === "agent";
   // A person's files stand above their words, as they did in the input. An agent's stand below, where its text does not show them.
   const rest = m.files?.filter((f) => !(agent && shown(m.text, f))) ?? [];
@@ -476,30 +482,31 @@ const Body = memo(function Body({ message: m, onOpenFile }: { message: ChatMessa
     </div>
   );
   return m.files?.some((f) => f.image) ? <ImageGroup>{body}</ImageGroup> : body; // one lightbox for a message's pictures
-});
+}
 
 const top = (e: Element) => e.getBoundingClientRect().top;
 
 /**
  * What is being read stays where it is, whatever grows above or below it: older messages, a picture that arrives late, a
- * new answer. Ant Design X holds the list's distance from its top instead, which is right only for what grows below.
- * At the newest message nothing is held, so the next one comes into view, and `onNewest` hears whether it is.
+ * new answer. At the newest message nothing is held, so the next one comes into view, and `onNewest` hears whether it is.
  */
 function useHeldPlace(onNewest: ChatProps["onNewestInView"]) {
-  const list = useRef<ComponentRef<typeof Bubble.List>>(null);
+  const list = useRef<HTMLDivElement>(null);
   const held = useRef<{ message: Element; top: number }>(undefined);
   const newest = useRef<boolean>(undefined);
+  const observer = useRef<ResizeObserver>(undefined);
   const tell = useSteady((box: Element) => {
-    const now = box.clientHeight > 0 && box.scrollTop > -10; // the same 10 pixels that Ant counts as the end
+    const now = box.clientHeight > 0 && box.scrollTop > -10; // the empty pixels under the newest message
     if (now === newest.current) return;
     newest.current = now;
     onNewest?.(now);
   })!;
-  const hold = (box: Element) => {
+  const hold = useCallback(() => {
+    const box = list.current!;
     held.current = undefined;
     tell(box);
     if (box.scrollTop > -10) return;
-    const messages = box.lastElementChild!.children;
+    const messages = box.firstElementChild!.children;
     const start = top(box);
     // The first message that begins in view, or the one that fills the view.
     let [from, to] = [0, messages.length];
@@ -511,72 +518,63 @@ function useHeldPlace(onNewest: ChatProps["onNewestInView"]) {
     const next = messages[from];
     const message = next && top(next) < start + box.clientHeight ? next : messages[from - 1];
     if (message) held.current = { message, top: top(message) - start };
-  };
-  useEffect(() => {
-    const box = list.current!.nativeElement.querySelector(".qr-chat__scroll")!;
-    let hidden = false;
-    const observer = new ResizeObserver(() => {
-      const place = held.current?.message.isConnected ? held.current : undefined;
-      // Ant takes a chat that is shown again to its oldest message, so one that was hidden at the newest goes back there.
-      if (box.clientHeight > 0 && (place || hidden)) {
-        const moved = place ? top(place.message) - top(box) - place.top : -box.scrollTop;
-        if (Math.abs(moved) >= 1) box.scrollTop += moved;
-        box.dispatchEvent(new Event("scroll")); // so that Ant holds this place too, whichever of the two comes first
-      }
-      hidden = box.clientHeight === 0;
-      tell(box);
-    });
-    observer.observe(box.lastElementChild!);
-    return () => observer.disconnect();
   }, [tell]);
-  return { list, hold };
+  const attach = useCallback(
+    (box: HTMLDivElement | null) => {
+      observer.current?.disconnect();
+      list.current = box;
+      if (!box) return;
+      observer.current = new ResizeObserver(() => {
+        const place = held.current;
+        if (box.clientHeight > 0 && place?.message.isConnected) {
+          const moved = top(place.message) - top(box) - place.top;
+          if (Math.abs(moved) >= 1) box.scrollTop += moved;
+        }
+        tell(box);
+      });
+      observer.current.observe(box.firstElementChild!);
+    },
+    [tell],
+  );
+  return { list, attach, hold };
 }
 
-/** The messages. Apart from the input, and drawn again only when they change, not on every letter typed. */
-const Messages = memo(function Messages({ messages, working, agent, onOpenFile, onNewestInView, onScroll }: Pick<ChatProps, "messages" | "working" | "agent" | "onOpenFile" | "onNewestInView"> & { onScroll: () => void }) {
-  const words = useQuarkMessages().chat;
-  const { list, hold } = useHeldPlace(onNewestInView);
-  const items: BubbleItemType[] = messages.map((m) => {
-    const agent = m.from === "agent";
-    return {
-      key: m.key,
-      role: m.from,
-      placement: agent ? "start" : "end",
-      variant: agent ? "borderless" : "filled",
-      styles: agent ? AGENT : PERSON,
-      header: <By author={m.author} at={m.at} />,
-      content: <Body message={m} onOpenFile={onOpenFile} />,
-      footer: m.controls,
-    };
-  });
-  if (working)
-    items.push({
-      key: "qr-chat-working",
-      role: "agent",
-      placement: "start",
-      variant: "borderless",
-      styles: AGENT,
-      header: <By author={agent ?? words.agent} />,
-      content: (
-        <span className="qr-chat__working">
-          <span className="qr-spinner" aria-hidden />
-          {words.working}
-        </span>
-      ),
-    });
+/** One message. Drawn again only when it is a new object, so in a long conversation one that comes in draws itself alone. */
+const Message = memo(function Message({ message: m, onOpenFile }: { message: ChatMessage; onOpenFile: ChatProps["onOpenFile"] }) {
   return (
-    <Bubble.List
-      ref={list}
-      items={items}
-      classNames={SCROLL}
-      onScroll={(e) => {
-        hold(e.currentTarget);
-        onScroll();
-      }}
-    />
+    <div className={m.from === "agent" ? "qr-chat__message" : "qr-chat__message qr-chat__message--person"}>
+      <By author={m.author} at={m.at} />
+      <Body message={m} onOpenFile={onOpenFile} />
+      {m.controls && <div className="qr-chat__controls">{m.controls}</div>}
+    </div>
   );
 });
-const SCROLL = { scroll: "qr-chat__scroll" };
+
+/**
+ * The messages. Apart from the input, and drawn again only when they change, not on every letter typed. Not Ant Design X's
+ * list, which draws every message again for each one that comes in.
+ */
+const Messages = memo(function Messages({ box, messages, working, agent, onOpenFile, onScroll }: Pick<ChatProps, "messages" | "working" | "agent" | "onOpenFile"> & { box: RefCallback<HTMLDivElement>; onScroll: () => void }) {
+  const words = useQuarkMessages().chat;
+  return (
+    <div ref={box} className="qr-chat__scroll" onScroll={onScroll}>
+      <div className="qr-chat__messages">
+        {messages.map((m) => (
+          <Message key={m.key} message={m} onOpenFile={onOpenFile} />
+        ))}
+        {working && (
+          <div className="qr-chat__message">
+            <By author={agent ?? words.agent} />
+            <span className="qr-chat__working">
+              <span className="qr-spinner" aria-hidden />
+              {words.working}
+            </span>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+});
 
 /**
  * A person's conversation with an agent: their messages as bubbles, its answers as plain text, and an input that takes
@@ -606,20 +604,18 @@ export const Chat = forwardRef<ChatHandle, ChatProps>(function Chat({ messages, 
   const [over, setOver] = useState(false);
   const picker = useRef<HTMLInputElement>(null);
   const attachButton = useRef<HTMLButtonElement>(null);
-  const log = useRef<HTMLDivElement>(null);
+  const { list, attach: box, hold } = useHeldPlace(onNewestInView);
   const input = useRef<ComponentRef<typeof Sender>>(null);
   const openFile = useSteady(onOpenFile);
   const openLink = useSteady(onOpenLink);
-  const newestInView = useSteady(onNewestInView);
 
   // The list is drawn from its end: its scrollTop is 0 at the newest message, and below 0 further up.
-  const box = () => log.current?.querySelector(".qr-chat__scroll");
   const show = useSteady((key?: string) => {
-    const at = box();
-    const message = key !== undefined && at?.lastElementChild!.children[messages.findIndex((m) => m.key === key)];
+    const at = list.current;
+    const message = key !== undefined && at?.firstElementChild!.children[messages.findIndex((m) => m.key === key)];
     if (!at || message === undefined) return;
     at.scrollTop = message ? at.scrollTop + top(message) - top(at) : 0;
-    at.dispatchEvent(new Event("scroll")); // at once, so that what loads meanwhile does not move it
+    hold(); // at once, so that what loads meanwhile does not move it
   })!;
   useImperativeHandle(ref, () => ({ show, focus: () => input.current?.focus() }), [show]);
   const first = messages[0]?.key;
@@ -628,7 +624,7 @@ export const Chat = forwardRef<ChatHandle, ChatProps>(function Chat({ messages, 
   const asks = useRef<{ made: number; done: number; above?: string }>({ made: 0, done: 0 });
   const [settled, setSettled] = useState(0);
   const earlier = useSteady(async () => {
-    const at = box();
+    const at = list.current;
     if (!onEarlier || first === undefined || asks.current.made > asks.current.done || !at || at.scrollHeight - at.clientHeight + at.scrollTop >= at.clientHeight) return;
     asks.current.made++;
     asks.current.above = first;
@@ -639,6 +635,10 @@ export const Chat = forwardRef<ChatHandle, ChatProps>(function Chat({ messages, 
     }
   })!;
   useLayoutEffect(() => void (asks.current.done = settled), [settled]);
+  const onScroll = useSteady(() => {
+    hold();
+    void earlier();
+  })!;
   const hasEarlier = !!onEarlier;
   useEffect(() => {
     // What came in may not fill a screen. After a load that brought nothing, the person asks again by scrolling.
@@ -682,7 +682,6 @@ export const Chat = forwardRef<ChatHandle, ChatProps>(function Chat({ messages, 
     <OpenLink.Provider value={openLink}>
       <div className={["qr-chat", className].filter(Boolean).join(" ")} style={maxWidth === undefined ? style : ({ "--qr-chat-width": `${maxWidth}px`, ...style } as CSSProperties)} {...drop}>
         <div
-          ref={log}
           className="qr-chat__list"
           // At the very top, or in a list shorter than its place, scrolling up moves nothing, so there is no scroll event.
           onWheel={earlier}
@@ -692,7 +691,7 @@ export const Chat = forwardRef<ChatHandle, ChatProps>(function Chat({ messages, 
           aria-label={words.messages}
           aria-busy={onStop ? true : undefined}
         >
-          {messages.length === 0 && !working && empty ? <div className="qr-chat__empty">{empty}</div> : <Messages messages={messages} working={working} agent={agent} onOpenFile={openFile} onNewestInView={newestInView} onScroll={earlier} />}
+          {messages.length === 0 && !working && empty ? <div className="qr-chat__empty">{empty}</div> : <Messages box={box} messages={messages} working={working} agent={agent} onOpenFile={openFile} onScroll={onScroll} />}
         </div>
         <div className={over ? "qr-chat__input qr-chat__input--over" : "qr-chat__input"}>
           <Sender

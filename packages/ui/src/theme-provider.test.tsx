@@ -4,6 +4,7 @@ import de_DE from "antd/es/locale/de_DE.js";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { useLayoutEffect } from "react";
 import { describe, expect, it } from "vitest";
 import { tokens as neutral } from "./generated/neutral-theme.js";
 import { BrandMark, quarkRenderEmpty, ThemeProvider } from "./theme-provider.js";
@@ -489,6 +490,21 @@ describe("theme defects found by the gallery and the checker ", () => {
       </ThemeProvider>,
     );
     expect(own.container.querySelector(".ant-select-item-empty")?.textContent).toBe("Nobody to choose yet");
+  });
+
+  it("has the variables on the page before anything under it measures itself", () => {
+    const target = document.createElement("div");
+    let seen = "";
+    function Measures() {
+      useLayoutEffect(() => void (seen = target.style.getPropertyValue("--q-space-4")), []);
+      return null;
+    }
+    render(
+      <ThemeProvider tokens={pcl} target={target}>
+        <Measures />
+      </ThemeProvider>,
+    );
+    expect(seen).toBe(`${pcl.base.space["4"]}px`);
   });
 
   it("leaves no variable of the previous set behind when the token set switches", () => {
