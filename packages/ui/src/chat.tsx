@@ -364,13 +364,21 @@ function size(bytes: number, language: string) {
   return new Intl.NumberFormat(language, { style: "unit", unit, unitDisplay: "short", maximumFractionDigits: value < 10 && unit !== "byte" ? 1 : 0 }).format(value).replace(" ", "\u00a0");
 }
 
+/** Each made once: making one takes longer than all else about a message's time. Those of the device follow it to another time zone. */
+const formats = new Map<string, Intl.DateTimeFormat>();
+function format(language: string, options: Intl.DateTimeFormatOptions) {
+  const key = JSON.stringify([language, options, options.timeZone ?? new Date().getTimezoneOffset()]);
+  if (!formats.has(key)) formats.set(key, new Intl.DateTimeFormat(language, options));
+  return formats.get(key)!;
+}
+
 function time(at: string | number, language: string, timeZone?: string) {
   const date = new Date(at);
-  const day = new Intl.DateTimeFormat("en", { dateStyle: "short", timeZone });
+  const day = format("en", { dateStyle: "short", timeZone });
   const today = day.format(date) === day.format(new Date());
-  if (today) return new Intl.DateTimeFormat(language, { timeStyle: "short", timeZone }).format(date);
-  const { hour12 } = new Intl.DateTimeFormat(language, { hour: "numeric" }).resolvedOptions(); // 09:04 as today's has it, but 9:04 AM
-  return new Intl.DateTimeFormat(language, { day: "numeric", month: "short", hour: hour12 ? "numeric" : "2-digit", minute: "2-digit", timeZone }).format(date);
+  if (today) return format(language, { timeStyle: "short", timeZone }).format(date);
+  const { hour12 } = format(language, { hour: "numeric" }).resolvedOptions(); // 09:04 as today's has it, but 9:04 AM
+  return format(language, { day: "numeric", month: "short", hour: hour12 ? "numeric" : "2-digit", minute: "2-digit", timeZone }).format(date);
 }
 
 const By = memo(function By({ author, at }: { author: string; at?: string | number }) {

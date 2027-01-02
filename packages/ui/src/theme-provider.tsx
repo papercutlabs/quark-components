@@ -2,7 +2,7 @@
 
 import { StyleProvider } from "@ant-design/cssinjs";
 import { App, ConfigProvider, theme as antTheme, type ConfigProviderProps, type ThemeConfig } from "antd";
-import { createContext, useContext, useEffect, useInsertionEffect, useMemo, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useInsertionEffect, useMemo, useRef, type ReactNode } from "react";
 import { linkButtonStyles } from "./action-link.js";
 import { LanguageContext, useQuarkMessages, type QuarkLanguage } from "./language.js";
 import { usePhoneWidth } from "./media.js";
@@ -207,6 +207,20 @@ export type ThemeProviderProps = {
   renderEmpty?: ConfigProviderProps["renderEmpty"];
 };
 
+const alike = (a: unknown, b: unknown): boolean => {
+  if (a === b) return true;
+  if (!a || !b || typeof a !== "object" || typeof b !== "object") return false;
+  const [one, other] = [Object.entries(a), b as Record<string, unknown>];
+  return one.length === Object.keys(b).length && one.every(([k, v]) => k in other && alike(v, other[k]));
+};
+
+/** The object of the drawing before while it says the same, so that one written in place, `messages={{ timeZone }}`, draws nothing again. */
+function useKept<T>(value: T): T {
+  const kept = useRef(value);
+  if (!alike(kept.current, value)) kept.current = value;
+  return kept.current;
+}
+
 /**
  * One root provider: Ant Design's ConfigProvider and App, themed from the product's
  * tokens, plus the same tokens as CSS variables for anything that is not an Ant component.
@@ -216,7 +230,8 @@ export type ThemeProviderProps = {
 export function ThemeProvider({ tokens = neutralTokens, children, target, language, messages, locale, renderEmpty }: ThemeProviderProps) {
   const outer = useContext(LanguageContext);
   const base = language ?? outer;
-  const words = useMemo(() => mergeMessages(base.messages, messages), [base, messages]);
+  const own = useKept(messages);
+  const words = useMemo(() => mergeMessages(base.messages, own), [base, own]);
   const antLocale = locale ?? base.antLocale;
   const resolved = useMemo<QuarkLanguage>(() => ({ messages: words, antLocale }), [words, antLocale]);
   const empty = useMemo(() => renderEmpty ?? quarkRenderEmpty(words.emptyOptions), [renderEmpty, words.emptyOptions]);
