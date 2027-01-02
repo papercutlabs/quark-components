@@ -1,5 +1,6 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
+import { useState } from "react";
 import { vi } from "vitest";
 import { Chat, type ChatMessage, type ChatProps } from "./chat.js";
 import { renderUi } from "./test-utils.js";
@@ -43,6 +44,88 @@ describe("Chat", () => {
     await userEvent.click(screen.getByRole("button", { name: "Send" }));
     expect(onSend).toHaveBeenCalledExactlyOnceWith("", [pasted, picked, dropped]);
     await waitFor(() => expect(screen.queryByText("slip.pdf")).not.toBeInTheDocument());
+  });
+
+  it("lets the app hold the words: a draft is there, each letter is told, and a send empties it unless it is refused", async () => {
+    const onSend = vi.fn<ChatProps["onSend"]>().mockResolvedValueOnce(false).mockResolvedValue(undefined);
+    const told: string[] = [];
+    function App() {
+      const [text, setText] = useState("Dra");
+      return <Chat messages={[]} onSend={onSend} text={text} onTextChange={(next) => (told.push(next), setText(next))} />;
+    }
+    renderUi(<App />);
+    const input = screen.getByRole("textbox", { name: "Message" });
+    expect(input).toHaveValue("Dra");
+    await userEvent.type(input, "ft{Enter}");
+    expect(input).toHaveValue("Draft");
+    await userEvent.type(input, "{Enter}");
+    await waitFor(() => expect(input).toHaveValue(""));
+    expect(onSend.mock.calls.map(([text]) => text)).toEqual(["Draft", "Draft"]);
+    expect(told).toEqual(["Draf", "Draft", ""]);
+  });
+
+  it("does not draw a message again for a letter typed, also when the app holds the words, or for another message", async () => {
+    const reads = { list: 0, message: 0 }; // the list reads who wrote each message, and a message its own text
+    const old: ChatMessage[] = [{ key: "a", from: "agent", get author() { return reads.list++, "Agent"; }, get text() { return reads.message++, "Done"; } }];
+    function App() {
+      const [text, setText] = useState("");
+      const [messages, setMessages] = useState(old);
+      return <Chat messages={messages} onSend={async (sent) => setMessages([...old, { key: "b", from: "person", author: "Mei", text: sent }])} text={text} onTextChange={setText} onOpenFile={() => undefined} onOpenLink={() => undefined} onEarlier={async () => undefined} />;
+    }
+    renderUi(<App />);
+    expect(Math.min(reads.list, reads.message)).toBeGreaterThan(0);
+    Object.assign(reads, { list: 0, message: 0 });
+    await userEvent.type(screen.getByRole("textbox", { name: "Message" }), "Hello");
+    expect(reads).toEqual({ list: 0, message: 0 });
+    await userEvent.keyboard("{Enter}");
+    expect(await screen.findByText("Hello", { selector: ".qr-chat__typed" })).toBeInTheDocument();
+    expect(reads.message).toBe(0);
+  });
+
+  describe("with older messages to load", () => {
+    // jsdom lays nothing out. The list is 400 tall, and each message 100.
+    beforeEach(() => {
+      vi.spyOn(Element.prototype, "clientHeight", "get").mockReturnValue(400);
+      vi.spyOn(Element.prototype, "scrollHeight", "get").mockImplementation(function (this: Element) {
+        return Math.max(400, this.querySelectorAll(".qr-chat__typed").length * 100);
+      });
+    });
+    afterEach(() => void vi.restoreAllMocks());
+    const some = (from: number, to: number): ChatMessage[] => Array.from({ length: to - from }, (_, i) => ({ key: String(from + i), from: "person", author: "Mei", text: String(from + i) }));
+    const scroll = (top: number) => {
+      const box = document.querySelector(".qr-chat__scroll")!;
+      box.scrollTop = top;
+      fireEvent.scroll(box);
+    };
+
+    it("asks until more than a screen is above, then when somebody scrolls near the oldest", async () => {
+      let start = 98;
+      const load = vi.fn();
+      function App() {
+        const [messages, setMessages] = useState(some(98, 100));
+        return <Chat messages={messages} onSend={async () => undefined} onEarlier={async () => (load(), (start -= 4), setMessages(some(start, 100)))} />;
+      }
+      renderUi(<App />);
+      await waitFor(() => expect(screen.getByText("90")).toBeInTheDocument()); // 10 messages: 600 above
+      await act(async () => {});
+      expect(load).toHaveBeenCalledTimes(2);
+      await act(async () => scroll(-100));
+      expect(load).toHaveBeenCalledTimes(2);
+      await act(async () => scroll(-300));
+      expect(load).toHaveBeenCalledTimes(3);
+    });
+
+    it("asks once while a load is under way, and again on the next scroll after one that brought nothing", async () => {
+      let settle = () => {};
+      const onEarlier = vi.fn(() => new Promise<void>((done) => (settle = done)));
+      show({ messages: some(0, 2), onEarlier });
+      scroll(0);
+      expect(onEarlier).toHaveBeenCalledOnce();
+      await act(async () => settle());
+      expect(onEarlier).toHaveBeenCalledOnce();
+      scroll(0);
+      expect(onEarlier).toHaveBeenCalledTimes(2);
+    });
   });
 
   it("removes an attached file before sending", async () => {

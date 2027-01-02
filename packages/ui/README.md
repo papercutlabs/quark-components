@@ -8,6 +8,8 @@ The main entry exports phone inputs and validation, CodeInput, ThemeProvider, Br
 
 `Chat` has an entry of its own, `@pcl/quark-ui/chat`, because it alone needs `@ant-design/x`, `react-markdown` and `remark-gfm`. An application without a chat installs none of them, and its script does not grow.
 
+A long conversation loads in pieces: give `onEarlier` while there are older messages. `Chat` calls it when less than a screen is left above and not again until its promise settles, and what is being read stays where it is when they come in. To keep a draft, hold the words in the input with `text` and `onTextChange`. Keep `messages` the same array while somebody types, or the whole list is drawn for each letter, and give each conversation a `Chat` with a `key` of its own.
+
 Subpaths are `./chat`, `./phone`, `./tokens`, `./messages`, `./zh`, `./neutral.css`, `./pcl.css`, `./quark.css`, `./quark-image.js`, `./tokens/neutral.json`, `./tokens/pcl.json` and `./package.json`.
 
 Browser observation is outside this component package. It has no `./observe` export or infrastructure dependency.
