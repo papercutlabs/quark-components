@@ -44,7 +44,7 @@ const meta: Meta<typeof Chat> = {
     docs: {
       description: {
         component:
-          "A person's conversation with an agent: their messages as bubbles, its answers as plain text, and an input that takes text, attached and dropped files, and pasted pictures. Import it from `@pcl/quark-ui/chat`, and install `@ant-design/x`, `react-markdown` and `remark-gfm` beside it; no other part of Quark needs them. An agent's text is markdown, a person's shows as typed. It fills the height it is given, and it fetches and keeps nothing: the app passes `messages` in, and gets the text and the files in `onSend`. Both stay in the input until `onSend` resolves, and stay after it when it resolves to `false`; the app then says why. Enter sends, and Shift and Enter start a new line. `![caption](key)` in an answer shows the picture among that message's own files that has that key, there. No other picture address is ever loaded: it shows as a link. An answer still being written is a message with its text so far. The app's own content goes above an answer in that message's `work`, under any message in its `controls`, and in `empty` before the first message. Give `onStop` while the agent can be stopped. Give `onEarlier` while there are older messages: it is called when less than a screen is left above, and what is being read stays where it is when they come in. To keep a draft, hold the words with `text` and `onTextChange`, and keep `messages` the same array while they change. Each conversation is a `Chat` with a `key` of its own, or a file attached in one shows in the next.",
+          "A person's conversation with an agent: their messages as bubbles, its answers as plain text, and an input that takes text, attached and dropped files, and pasted pictures. The words have the input's whole width, and the buttons stand in a row under them. A person's files stand above their words, a picture small, in its own shape when the app gives its `width` and `height`. Import it from `@pcl/quark-ui/chat`, and install `@ant-design/x`, `react-markdown` and `remark-gfm` beside it; no other part of Quark needs them. An agent's text is markdown, a person's shows as typed. It fills the height it is given, and it fetches and keeps nothing: the app passes `messages` in, and gets the text and the files in `onSend`. Both stay in the input until `onSend` resolves, and stay after it when it resolves to `false`; the app then says why. Enter sends, and Shift and Enter start a new line. `![caption](key)` in an answer shows the picture among that message's own files that has that key, there. No other picture address is ever loaded: it shows as a link. An answer still being written is a message with its text so far. The app's own content goes above an answer in that message's `work`, under any message in its `controls`, and in `empty` before the first message. Give `onStop` while the agent can be stopped. Give `onEarlier` while there are older messages: it is called when less than a screen is left above, and what is being read stays where it is when they come in. To keep a draft, hold the words with `text` and `onTextChange`, and keep `messages` the same array while they change. Each conversation is a `Chat` with a `key` of its own, or a file attached in one shows in the next.",
       },
     },
   },
@@ -130,6 +130,39 @@ export const Pictures: Story = {
             { key: "list", name: "bays.csv", bytes: 2_100 },
           ],
         },
+      ]}
+    />
+  ),
+};
+
+/** A made-up screenshot of the size given. */
+const shot = (width: number, height: number) =>
+  "data:image/svg+xml," +
+  encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="100%" height="100%" fill="#e6eaef"/><rect width="100%" height="12%" fill="#4d5a6a"/><rect x="8%" y="24%" width="60%" height="8%" fill="#8a94a1"/><rect x="8%" y="40%" width="84%" height="44%" fill="#8a94a1"/></svg>`,
+  );
+
+export const Sent: Story = {
+  name: "Pictures and files a person sent, above their words",
+  render: () => (
+    <Conversation
+      onStop={() => undefined}
+      start={[
+        {
+          key: "1",
+          from: "person",
+          author: "Mei Tan",
+          at: "2026-03-02T09:04:00",
+          text: "These are the screens from this morning. Why does the second one show no driver?",
+          files: [
+            { key: "a", name: "desk.png", image: true, src: shot(1600, 900), width: 1600, height: 900 },
+            { key: "b", name: "phone.png", image: true, src: shot(390, 844), width: 390, height: 844 },
+            { key: "c", name: "row.png", image: true, src: shot(1200, 160), width: 1200, height: 160 },
+            { key: "d", name: "coming.png", image: true, width: 800, height: 600 },
+            { key: "e", name: "jobs.csv", bytes: 2_100 },
+          ],
+        },
+        { key: "2", from: "person", author: "Mei Tan", at: "2026-03-02T09:05:00", text: "", files: [{ key: "a", name: "yard.png", image: true, src: YARD, width: 800, height: 600 }] },
       ]}
     />
   ),
