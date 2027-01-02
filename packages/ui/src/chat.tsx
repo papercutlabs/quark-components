@@ -3,7 +3,7 @@
 import { CloseOutlined, FileOutlined, PaperClipOutlined } from "@ant-design/icons";
 import { Bubble, Sender, type BubbleItemType } from "@ant-design/x";
 import { Button, Skeleton, Tooltip } from "antd";
-import { createContext, memo, useContext, useEffect, useRef, useState, type ComponentRef, type CSSProperties, type DragEvent, type ReactNode } from "react";
+import { createContext, memo, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ComponentRef, type CSSProperties, type DragEvent, type ReactNode } from "react";
 import Markdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { Image, ImageGroup } from "./image.js";
@@ -52,7 +52,7 @@ export type ChatMessage = {
 };
 
 export type ChatProps = {
-  /** The messages, oldest first. */
+  /** The messages, oldest first. A message that changes is a new object in a new array: one changed in place is not drawn again. */
   messages: ChatMessage[];
   /**
    * The agent has a message and has not answered yet: a last row says so. An app that shows the answer as it is written,
@@ -67,6 +67,19 @@ export type ChatProps = {
    * app's own unhandled error.
    */
   onSend: (text: string, files: File[]) => Promise<unknown>;
+  /**
+   * The words in the input, when the app holds them, such as to keep a draft. Without it Chat holds them. Keep `messages`
+   * the same array while they change, and the list is not drawn again for each letter.
+   */
+  text?: string;
+  /** What the input now holds: after each change, and "" once a message is sent. */
+  onTextChange?: (text: string) => void;
+  /**
+   * Loads older messages and puts them at the start of `messages`. Given only while there are any. Called when less than a
+   * screen is left above, and not again until this settles. What is being read stays where it is when they come in. After
+   * a load that brought nothing, the next scroll asks again.
+   */
+  onEarlier?: () => Promise<unknown>;
   /** Opens a file on a message. Without it a file is not a control. A picture opens by itself. */
   onOpenFile?: (file: ChatFile) => void;
   /** Opens a link in an answer. Without it a link opens in a new tab. */
@@ -290,7 +303,7 @@ function time(at: string | number, language: string) {
   return new Intl.DateTimeFormat(language, today ? { timeStyle: "short" } : { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(date);
 }
 
-function By({ author, at }: { author: string; at?: string | number }) {
+const By = memo(function By({ author, at }: { author: string; at?: string | number }) {
   const { intl } = useQuarkMessages();
   return (
     <div className="qr-chat__by">
@@ -302,7 +315,7 @@ function By({ author, at }: { author: string; at?: string | number }) {
       )}
     </div>
   );
-}
+});
 
 function FileWords({ name, bytes, note, mark = <FileOutlined aria-hidden /> }: Pick<ChatFile, "name" | "bytes" | "note"> & { mark?: ReactNode }) {
   const { intl } = useQuarkMessages();
@@ -365,55 +378,33 @@ function Files({ files, onOpen }: { files: ChatFile[]; onOpen: ChatProps["onOpen
   );
 }
 
-/**
- * A person's conversation with an agent: their messages as bubbles, its answers as plain text, and an input that takes
- * text, files and pasted pictures. It fills the height it is given. It fetches and keeps nothing: the app passes the messages in and gets the
- * text and the files back.
- */
-export function Chat({ messages, working = false, agent, onSend, onOpenFile, onOpenLink, onStop, empty, placeholder, className, style }: ChatProps) {
-  useQuarkStyle("chat", CHAT_CSS);
+/** The app's handler under one identity, so that a new function on each letter typed draws nothing again. */
+function useSteady<A extends unknown[], R>(handler: ((...args: A) => R) | undefined) {
+  const now = useRef(handler);
+  useLayoutEffect(() => void (now.current = handler));
+  const steady = useCallback((...args: A) => now.current!(...args), []);
+  return handler && steady;
+}
+
+/** What a message holds. Drawn again only when that message changes, not for each piece of the answer being written. */
+const Body = memo(function Body({ message: m, onOpenFile }: { message: ChatMessage; onOpenFile: ChatProps["onOpenFile"] }) {
+  const agent = m.from === "agent";
+  const below = m.files?.filter((f) => !(agent && shown(m.text, f))) ?? [];
+  const body = (
+    <div className="qr-chat__body">
+      {agent && m.work}
+      {m.text && (agent ? <Answer text={m.text} files={m.files} onOpen={onOpenFile} /> : <div className="qr-chat__typed">{m.text}</div>)}
+      {below.length > 0 && <Files files={below} onOpen={onOpenFile} />}
+    </div>
+  );
+  return m.files?.some((f) => f.image) ? <ImageGroup>{body}</ImageGroup> : body; // one lightbox for a message's pictures
+});
+
+/** The messages. Apart from the input, and drawn again only when they change, not on every letter typed. */
+const Messages = memo(function Messages({ messages, working, agent, onOpenFile, onScroll }: Pick<ChatProps, "messages" | "working" | "agent" | "onOpenFile"> & { onScroll: () => void }) {
   const words = useQuarkMessages().chat;
-  const [text, setText] = useState("");
-  const [attached, setAttached] = useState<{ key: number; file: File }[]>([]);
-  const [sending, setSending] = useState(false);
-  const [over, setOver] = useState(false);
-  const picker = useRef<HTMLInputElement>(null);
-  const attachButton = useRef<HTMLButtonElement>(null);
-  const list = useRef<ComponentRef<typeof Bubble.List>>(null);
-  const input = useRef<ComponentRef<typeof Sender>>(null);
-  const nextKey = useRef(0);
-
-  const attach = (files: Iterable<File>) => {
-    const more = Array.from(files, (file) => ({ key: nextKey.current++, file }));
-    setAttached((now) => [...now, ...more]);
-  };
-  const nothing = !text.trim() && attached.length === 0;
-  const send = async () => {
-    if (nothing || sending) return;
-    setSending(true);
-    try {
-      if ((await onSend(text, attached.map((a) => a.file))) === false) return;
-      setText("");
-      // A file added while this was being sent was not in it, so it stays.
-      setAttached((now) => now.filter((a) => !attached.includes(a)));
-      // Someone reading further up sees what they just sent. An answer that arrives by itself moves nothing.
-      // The list is drawn from its end, so 0 is the newest message.
-      if (list.current) list.current.scrollBoxNativeElement.scrollTop = 0;
-    } finally {
-      setSending(false);
-    }
-  };
-
   const items: BubbleItemType[] = messages.map((m) => {
     const agent = m.from === "agent";
-    const below = m.files?.filter((f) => !(agent && shown(m.text, f))) ?? [];
-    const body = (
-      <div className="qr-chat__body">
-        {agent && m.work}
-        {m.text && (agent ? <Answer text={m.text} files={m.files} onOpen={onOpenFile} /> : <div className="qr-chat__typed">{m.text}</div>)}
-        {below.length > 0 && <Files files={below} onOpen={onOpenFile} />}
-      </div>
-    );
     return {
       key: m.key,
       role: m.from,
@@ -421,7 +412,7 @@ export function Chat({ messages, working = false, agent, onSend, onOpenFile, onO
       variant: agent ? "borderless" : "filled",
       styles: agent ? AGENT : PERSON,
       header: <By author={m.author} at={m.at} />,
-      content: m.files?.some((f) => f.image) ? <ImageGroup>{body}</ImageGroup> : body, // one lightbox for a message's pictures
+      content: <Body message={m} onOpenFile={onOpenFile} />,
       footer: m.controls,
     };
   });
@@ -440,6 +431,82 @@ export function Chat({ messages, working = false, agent, onSend, onOpenFile, onO
         </span>
       ),
     });
+  return <Bubble.List items={items} classNames={SCROLL} onScroll={onScroll} />;
+});
+const SCROLL = { scroll: "qr-chat__scroll" };
+
+/**
+ * A person's conversation with an agent: their messages as bubbles, its answers as plain text, and an input that takes
+ * text, files and pasted pictures. It fills the height it is given. It fetches and keeps nothing: the app passes the messages in and gets the
+ * text and the files back.
+ */
+export function Chat({ messages, working = false, agent, onSend, text: held, onTextChange, onEarlier, onOpenFile, onOpenLink, onStop, empty, placeholder, className, style }: ChatProps) {
+  useQuarkStyle("chat", CHAT_CSS);
+  const words = useQuarkMessages().chat;
+  const [own, setOwn] = useState("");
+  const text = held ?? own;
+  const setText = (next: string) => {
+    if (held === undefined) setOwn(next);
+    onTextChange?.(next);
+  };
+  const [attached, setAttached] = useState<{ key: number; file: File }[]>([]);
+  const [sending, setSending] = useState(false);
+  const [over, setOver] = useState(false);
+  const picker = useRef<HTMLInputElement>(null);
+  const attachButton = useRef<HTMLButtonElement>(null);
+  const log = useRef<HTMLDivElement>(null);
+  const input = useRef<ComponentRef<typeof Sender>>(null);
+  const nextKey = useRef(0);
+  const openFile = useSteady(onOpenFile);
+  const openLink = useSteady(onOpenLink);
+
+  // The list is drawn from its end: its scrollTop is 0 at the newest message, and below 0 further up.
+  const box = () => log.current?.querySelector(".qr-chat__scroll");
+  const first = messages[0]?.key;
+  const oldest = useRef(first);
+  const asking = useRef(false);
+  const earlier = useSteady(async () => {
+    const at = box();
+    if (!onEarlier || asking.current || !at || at.scrollHeight - at.clientHeight + at.scrollTop >= at.clientHeight) return;
+    asking.current = true;
+    try {
+      await onEarlier();
+    } finally {
+      asking.current = false;
+    }
+    if (oldest.current !== first) void earlier(); // they came in, and may not fill a screen
+  })!;
+  useLayoutEffect(() => {
+    if (oldest.current === first) return;
+    oldest.current = first;
+    // When the list grows, Ant Design X holds its distance from the top, which is right for a new message at the end.
+    // Older ones come in at the top, and the browser has kept the place: this makes it the one Ant holds.
+    box()?.dispatchEvent(new Event("scroll"));
+  }, [first]);
+  const hasEarlier = !!onEarlier;
+  useEffect(() => void earlier(), [earlier, first, hasEarlier]);
+
+  const attach = (files: Iterable<File>) => {
+    const more = Array.from(files, (file) => ({ key: nextKey.current++, file }));
+    setAttached((now) => [...now, ...more]);
+  };
+  const nothing = !text.trim() && attached.length === 0;
+  const send = async () => {
+    if (nothing || sending) return;
+    setSending(true);
+    try {
+      if ((await onSend(text, attached.map((a) => a.file))) === false) return;
+      setText("");
+      // A file added while this was being sent was not in it, so it stays.
+      setAttached((now) => now.filter((a) => !attached.includes(a)));
+      // Someone reading further up sees what they just sent. An answer that arrives by itself moves nothing.
+      // The list is drawn from its end, so 0 is the newest message.
+      const at = box();
+      if (at) at.scrollTop = 0;
+    } finally {
+      setSending(false);
+    }
+  };
 
   const drop = {
     onDragOver: (e: DragEvent) => {
@@ -457,10 +524,10 @@ export function Chat({ messages, working = false, agent, onSend, onOpenFile, onO
   };
 
   return (
-    <OpenLink.Provider value={onOpenLink}>
+    <OpenLink.Provider value={openLink}>
       <div className={["qr-chat", className].filter(Boolean).join(" ")} style={style} {...drop}>
-        <div className="qr-chat__list" role="log" aria-label={words.messages} aria-busy={onStop ? true : undefined}>
-          {items.length === 0 && empty ? <div className="qr-chat__empty">{empty}</div> : <Bubble.List ref={list} items={items} />}
+        <div ref={log} className="qr-chat__list" role="log" aria-label={words.messages} aria-busy={onStop ? true : undefined}>
+          {messages.length === 0 && !working && empty ? <div className="qr-chat__empty">{empty}</div> : <Messages messages={messages} working={working} agent={agent} onOpenFile={openFile} onScroll={earlier} />}
         </div>
         <div className={over ? "qr-chat__input qr-chat__input--over" : "qr-chat__input"}>
           <Sender

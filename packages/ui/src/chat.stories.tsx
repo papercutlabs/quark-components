@@ -44,7 +44,7 @@ const meta: Meta<typeof Chat> = {
     docs: {
       description: {
         component:
-          "A person's conversation with an agent: their messages as bubbles, its answers as plain text, and an input that takes text, attached and dropped files, and pasted pictures. Import it from `@pcl/quark-ui/chat`, and install `@ant-design/x`, `react-markdown` and `remark-gfm` beside it; no other part of Quark needs them. An agent's text is markdown, a person's shows as typed. It fills the height it is given, and it fetches and keeps nothing: the app passes `messages` in, and gets the text and the files in `onSend`. Both stay in the input until `onSend` resolves, and stay after it when it resolves to `false`; the app then says why. Enter sends, and Shift and Enter start a new line. `![caption](key)` in an answer shows the picture among that message's own files that has that key, there. No other picture address is ever loaded: it shows as a link. An answer still being written is a message with its text so far. The app's own content goes above an answer in that message's `work`, under any message in its `controls`, and in `empty` before the first message. Give `onStop` while the agent can be stopped.",
+          "A person's conversation with an agent: their messages as bubbles, its answers as plain text, and an input that takes text, attached and dropped files, and pasted pictures. Import it from `@pcl/quark-ui/chat`, and install `@ant-design/x`, `react-markdown` and `remark-gfm` beside it; no other part of Quark needs them. An agent's text is markdown, a person's shows as typed. It fills the height it is given, and it fetches and keeps nothing: the app passes `messages` in, and gets the text and the files in `onSend`. Both stay in the input until `onSend` resolves, and stay after it when it resolves to `false`; the app then says why. Enter sends, and Shift and Enter start a new line. `![caption](key)` in an answer shows the picture among that message's own files that has that key, there. No other picture address is ever loaded: it shows as a link. An answer still being written is a message with its text so far. The app's own content goes above an answer in that message's `work`, under any message in its `controls`, and in `empty` before the first message. Give `onStop` while the agent can be stopped. Give `onEarlier` while there are older messages: it is called when less than a screen is left above, and what is being read stays where it is when they come in. To keep a draft, hold the words with `text` and `onTextChange`, and keep `messages` the same array while they change. Each conversation is a `Chat` with a `key` of its own, or a file attached in one shows in the next.",
       },
     },
   },
@@ -183,6 +183,25 @@ export const Wide: Story = {
     />
   ),
 };
+
+const LINES = ["Is the north gate open?", "Yes, since **07:00**.", "And the lorry?", "It left the depot at 07:10."];
+const day = (from: number, to: number): ChatMessage[] =>
+  Array.from({ length: to - from }, (_, i) => from + i).map((n) => ({ key: `n${n}`, from: n % 2 ? "agent" : "person", author: n % 2 ? "Dispatch agent" : "Mei Tan", at: Date.parse("2026-03-02T09:00:00") + n * 60_000, text: LINES[n % 4]! }));
+
+/** The app's side: it holds the words, which it could keep as a draft, and loads 20 older messages at a time. */
+function LongConversation() {
+  const [start, setStart] = useState(160);
+  const [messages, setMessages] = useState(() => day(160, 200));
+  const [text, setText] = useState("Thanks. Tell me when it");
+  const load = async () => {
+    await new Promise((done) => setTimeout(done, 300));
+    setMessages((now) => [...day(start - 20, start), ...now]);
+    setStart(start - 20);
+  };
+  return <Conversation messages={messages} text={text} onTextChange={setText} onEarlier={start > 0 ? load : undefined} onSend={async (sent) => setMessages((now) => [...now, { key: `s${now.length}`, from: "person", author: "Mei Tan", at: Date.now(), text: sent }])} />;
+}
+
+export const Long: Story = { name: "A long conversation: older messages come in as you scroll up, and the app holds a draft", render: () => <LongConversation /> };
 
 export const Chinese: Story = {
   name: "In Chinese",
