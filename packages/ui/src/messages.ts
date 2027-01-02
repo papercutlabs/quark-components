@@ -11,6 +11,8 @@ export type DatePresetKey = "today" | "yesterday" | "last-7-days" | "this-month"
 export type QuarkMessages = {
   /** The language for Intl formatting and names (dates, country names), as a BCP 47 tag such as "en" or "zh-CN". */
   intl: string;
+  /** The zone every time is shown in, as an IANA name such as "Asia/Singapore". Without it, the device's own. */
+  timeZone?: string;
   /** What an empty Select, Cascader, TreeSelect or Mentions list shows. */
   emptyOptions: string;
   /** BrandMark's logo text when the tokens give the logo no alt and the product no name. */

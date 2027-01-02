@@ -3,6 +3,7 @@ import { userEvent } from "@testing-library/user-event";
 import { useState } from "react";
 import { vi } from "vitest";
 import { Chat, type ChatMessage, type ChatProps } from "./chat.js";
+import { ThemeProvider } from "./theme-provider.js";
 import { renderUi } from "./test-utils.js";
 
 const picture = () => new File(["x"], "yard.png", { type: "image/png" });
@@ -62,6 +63,59 @@ describe("Chat", () => {
     await waitFor(() => expect(input).toHaveValue(""));
     expect(onSend.mock.calls.map(([text]) => text)).toEqual(["Draft", "Draft"]);
     expect(told).toEqual(["Draf", "Draft", ""]);
+  });
+
+  it("lets the app hold the files: they are there when the conversation opens again, and a send leaves those added meanwhile", async () => {
+    let sent = () => {};
+    const onSend = vi.fn<ChatProps["onSend"]>(() => new Promise<void>((done) => (sent = done)));
+    function App() {
+      const [files, setFiles] = useState<File[]>([]);
+      const [open, setOpen] = useState(true);
+      return (
+        <>
+          <button onClick={() => setOpen(!open)}>Close or open</button>
+          {open && <Chat messages={[]} onSend={onSend} files={files} onFilesChange={setFiles} />}
+        </>
+      );
+    }
+    renderUi(<App />);
+    const box = () => screen.getByRole("textbox", { name: "Message" });
+    const [yard, paper] = [picture(), slip()];
+    act(() => {
+      fireEvent.paste(box(), { clipboardData: { files: [yard], getData: () => "" } });
+      fireEvent.drop(box(), { dataTransfer: { files: [paper], types: ["Files"] } });
+    });
+    await userEvent.click(screen.getByRole("button", { name: "Close or open" }));
+    await userEvent.click(screen.getByRole("button", { name: "Close or open" }));
+    await userEvent.click(screen.getByRole("button", { name: "Remove yard.png" }));
+    await userEvent.click(screen.getByRole("button", { name: "Send" }));
+    expect(onSend).toHaveBeenCalledExactlyOnceWith("", [paper]);
+    fireEvent.drop(box(), { dataTransfer: { files: [new File(["x"], "later.csv")], types: ["Files"] } });
+    await act(async () => sent());
+    expect(screen.queryByText("slip.pdf")).toBeNull();
+    expect(screen.getByText("later.csv")).toBeInTheDocument();
+  });
+
+  it("starts a new line on Enter where a finger is the pointer, and the button sends", async () => {
+    vi.stubGlobal("matchMedia", (query: string) => ({ matches: query === "(pointer: coarse)", addEventListener: () => undefined, removeEventListener: () => undefined, addListener: () => undefined, removeListener: () => undefined }));
+    try {
+      const { onSend, input } = show();
+      await userEvent.type(input, "One{Enter}two");
+      expect(onSend).not.toHaveBeenCalled();
+      await userEvent.click(screen.getByRole("button", { name: "Send" }));
+      expect(onSend).toHaveBeenCalledExactlyOnceWith("One\ntwo", []);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("shows a message's time in the application's zone and language", () => {
+    renderUi(
+      <ThemeProvider messages={{ intl: "en-GB", timeZone: "Asia/Singapore" }}>
+        <Chat messages={[{ ...answer("Here"), at: "2026-03-02T19:04:00Z" }]} onSend={async () => undefined} />
+      </ThemeProvider>,
+    );
+    expect(screen.getByText("3 Mar, 03:04")).toBeInTheDocument();
   });
 
   it("does not draw a message again for a letter typed, also when the app holds the words, or for another message", async () => {
@@ -149,6 +203,36 @@ describe("Chat", () => {
       expect(asked).toEqual([90]);
       await act(async () => scroll(-1600));
       expect(asked).toEqual([90, 80]);
+    });
+
+    it("tells the app when the newest message leaves the view and comes back, each once", () => {
+      const onNewestInView = vi.fn();
+      show({ messages: some(0, 50), onNewestInView });
+      scroll(0);
+      scroll(-300);
+      scroll(-600);
+      scroll(0);
+      expect(onNewestInView.mock.calls).toEqual([[true], [false], [true]]);
+    });
+
+    it("comes back at the newest message after it was hidden there", () => {
+      const resized: (() => void)[] = [];
+      vi.stubGlobal("ResizeObserver", class { constructor(changed: () => void) { resized.push(changed); } observe() {} unobserve() {} disconnect() {} });
+      try {
+        const height = vi.spyOn(Element.prototype, "clientHeight", "get").mockReturnValue(400);
+        const onNewestInView = vi.fn();
+        show({ messages: some(0, 50), onNewestInView });
+        const box = document.querySelector(".qr-chat__scroll")!;
+        for (const [tall, left] of [[400, 0], [0, 0], [400, -4600]] as const) {
+          height.mockReturnValue(tall);
+          box.scrollTop = left; // the last is where Ant Design X leaves a list that is shown again
+          act(() => resized.forEach((changed) => changed()));
+        }
+        expect(box.scrollTop).toBe(0);
+        expect(onNewestInView.mock.calls).toEqual([[true], [false], [true]]);
+      } finally {
+        vi.unstubAllGlobals();
+      }
     });
 
     it("leaves the first messages to the app", () => {
@@ -267,12 +351,14 @@ describe("Chat", () => {
     expect(screen.queryByRole("link")).toBeNull();
   });
 
-  it("stops the agent from its button and from Esc in the input, and only while it can be stopped", async () => {
+  it("stops the agent from its button, and from Esc while the input is empty", async () => {
     const onStop = vi.fn();
     const { input } = show({ onStop });
     await userEvent.click(screen.getByRole("button", { name: "Stop" }));
     expect(input).toHaveFocus();
     await userEvent.keyboard("{Escape}");
+    expect(onStop).toHaveBeenCalledTimes(2);
+    await userEvent.type(input, "No, the other{Escape}");
     expect(onStop).toHaveBeenCalledTimes(2);
   });
 

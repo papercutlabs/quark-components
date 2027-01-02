@@ -3,11 +3,12 @@
 import { CloseOutlined, FileOutlined, PaperClipOutlined } from "@ant-design/icons";
 import { Bubble, Sender, type BubbleItemType } from "@ant-design/x";
 import { Button, Skeleton, Tooltip } from "antd";
-import { createContext, memo, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState, type ComponentRef, type CSSProperties, type DragEvent, type ReactNode } from "react";
+import { createContext, forwardRef, memo, useCallback, useContext, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type ComponentRef, type CSSProperties, type DragEvent, type ReactNode } from "react";
 import Markdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { Image, ImageGroup } from "./image.js";
 import { useQuarkMessages } from "./language.js";
+import { useMedia } from "./media.js";
 import { useQuarkStyle } from "./styles.js";
 
 /** A file on a message. */
@@ -77,6 +78,13 @@ export type ChatProps = {
    * moved to another conversation, so keep the words by conversation: `setDrafts((now) => ({ ...now, [id]: next }))`.
    */
   onTextChange?: (text: string) => void;
+  /** The files in the input, when the app holds them, as with `text`. Without it Chat holds them, and they go when it does. */
+  files?: File[];
+  /**
+   * The files the input now holds: after each change, and those that were not in it once a message is sent. Keep them by
+   * conversation, as with `onTextChange`.
+   */
+  onFilesChange?: (files: File[]) => void;
   /**
    * Loads older messages and puts them at the start of `messages`, by an ordinary state update before it settles. Given
    * only while there are any. Called when there are messages and less than a screen is left above, and not again until this
@@ -84,17 +92,30 @@ export type ChatProps = {
    * again.
    */
   onEarlier?: () => Promise<unknown>;
+  /**
+   * Whether the newest message is in view: called once at the start, and each time it changes. While it is, one that
+   * comes in is too. It does not know whether the window is in front.
+   */
+  onNewestInView?: (inView: boolean) => void;
   /** Opens a file on a message. Without it a file is not a control. A picture opens by itself. */
   onOpenFile?: (file: ChatFile) => void;
   /** Opens a link in an answer. Without it a link opens in a new tab. */
   onOpenLink?: (href: string) => void;
-  /** Given while the agent can be stopped. Shows Stop beside Send, and Esc in the input does the same. */
+  /** Given while the agent can be stopped. Shows Stop beside Send, and Esc does the same while the input is empty. */
   onStop?: () => void;
   /** The app's own content while there are no messages. */
   empty?: ReactNode;
   placeholder?: string;
   className?: string;
   style?: CSSProperties;
+};
+
+export type ChatHandle = {
+  /**
+   * Brings a message to the top of the view, or goes to the newest without a key. Called in a `useLayoutEffect` as the
+   * conversation opens, it opens there.
+   */
+  show: (key?: string) => void;
 };
 
 const CHAT_CSS = `
@@ -320,20 +341,23 @@ function size(bytes: number, language: string) {
   return new Intl.NumberFormat(language, { style: "unit", unit, unitDisplay: "short", maximumFractionDigits: value < 10 && unit !== "byte" ? 1 : 0 }).format(value).replace(" ", "\u00a0");
 }
 
-function time(at: string | number, language: string) {
+function time(at: string | number, language: string, timeZone?: string) {
   const date = new Date(at);
-  const today = date.toDateString() === new Date().toDateString();
-  return new Intl.DateTimeFormat(language, today ? { timeStyle: "short" } : { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }).format(date);
+  const day = new Intl.DateTimeFormat("en", { dateStyle: "short", timeZone });
+  const today = day.format(date) === day.format(new Date());
+  if (today) return new Intl.DateTimeFormat(language, { timeStyle: "short", timeZone }).format(date);
+  const { hour12 } = new Intl.DateTimeFormat(language, { hour: "numeric" }).resolvedOptions(); // 09:04 as today's has it, but 9:04 AM
+  return new Intl.DateTimeFormat(language, { day: "numeric", month: "short", hour: hour12 ? "numeric" : "2-digit", minute: "2-digit", timeZone }).format(date);
 }
 
 const By = memo(function By({ author, at }: { author: string; at?: string | number }) {
-  const { intl } = useQuarkMessages();
+  const { intl, timeZone } = useQuarkMessages();
   return (
     <div className="qr-chat__by">
       <span className="qr-chat__author">{author}</span>
       {at !== undefined && (
         <time className="qr-chat__at" dateTime={new Date(at).toISOString()}>
-          {time(at, intl)}
+          {time(at, intl, timeZone)}
         </time>
       )}
     </div>
@@ -363,6 +387,14 @@ function Thumb({ file }: { file: File }) {
     return () => URL.revokeObjectURL(address);
   }, [file]);
   return src ? <img className="qr-chat__thumb" src={src} alt="" /> : <span className="qr-chat__thumb" />;
+}
+
+/** A name for each attached file while it stands in the input, because two can have the same name. */
+const fileKeys = new WeakMap<File, number>();
+let filesSeen = 0;
+function fileKey(file: File) {
+  if (!fileKeys.has(file)) fileKeys.set(file, filesSeen++);
+  return fileKeys.get(file)!;
 }
 
 function Files({ files, person, onOpen }: { files: ChatFile[]; person?: boolean; onOpen: ChatProps["onOpenFile"] }) {
@@ -428,18 +460,27 @@ const Body = memo(function Body({ message: m, onOpenFile }: { message: ChatMessa
   return m.files?.some((f) => f.image) ? <ImageGroup>{body}</ImageGroup> : body; // one lightbox for a message's pictures
 });
 
+const top = (e: Element) => e.getBoundingClientRect().top;
+
 /**
  * What is being read stays where it is, whatever grows above or below it: older messages, a picture that arrives late, a
  * new answer. Ant Design X holds the list's distance from its top instead, which is right only for what grows below.
- * At the newest message nothing is held, so the next one comes into view.
+ * At the newest message nothing is held, so the next one comes into view, and `onNewest` hears whether it is.
  */
-function useHeldPlace() {
+function useHeldPlace(onNewest: ChatProps["onNewestInView"]) {
   const list = useRef<ComponentRef<typeof Bubble.List>>(null);
   const held = useRef<{ message: Element; top: number }>(undefined);
-  const top = (e: Element) => e.getBoundingClientRect().top;
+  const newest = useRef<boolean>(undefined);
+  const tell = useSteady((box: Element) => {
+    const now = box.clientHeight > 0 && box.scrollTop > -10; // the same 10 pixels that Ant counts as the end
+    if (now === newest.current) return;
+    newest.current = now;
+    onNewest?.(now);
+  })!;
   const hold = (box: Element) => {
     held.current = undefined;
-    if (box.scrollTop > -10) return; // the same 10 pixels that Ant counts as the end
+    tell(box);
+    if (box.scrollTop > -10) return;
     const messages = box.lastElementChild!.children;
     const start = top(box);
     // The first message that begins in view, or the one that fills the view.
@@ -455,22 +496,28 @@ function useHeldPlace() {
   };
   useEffect(() => {
     const box = list.current!.nativeElement.querySelector(".qr-chat__scroll")!;
+    let hidden = false;
     const observer = new ResizeObserver(() => {
-      if (!held.current?.message.isConnected) return;
-      const moved = top(held.current.message) - top(box) - held.current.top;
-      if (Math.abs(moved) >= 1) box.scrollTop += moved;
-      box.dispatchEvent(new Event("scroll")); // so that Ant holds this place too, whichever of the two comes first
+      const place = held.current?.message.isConnected ? held.current : undefined;
+      // Ant takes a chat that is shown again to its oldest message, so one that was hidden at the newest goes back there.
+      if (box.clientHeight > 0 && (place || hidden)) {
+        const moved = place ? top(place.message) - top(box) - place.top : -box.scrollTop;
+        if (Math.abs(moved) >= 1) box.scrollTop += moved;
+        box.dispatchEvent(new Event("scroll")); // so that Ant holds this place too, whichever of the two comes first
+      }
+      hidden = box.clientHeight === 0;
+      tell(box);
     });
     observer.observe(box.lastElementChild!);
     return () => observer.disconnect();
-  }, []);
+  }, [tell]);
   return { list, hold };
 }
 
 /** The messages. Apart from the input, and drawn again only when they change, not on every letter typed. */
-const Messages = memo(function Messages({ messages, working, agent, onOpenFile, onScroll }: Pick<ChatProps, "messages" | "working" | "agent" | "onOpenFile"> & { onScroll: () => void }) {
+const Messages = memo(function Messages({ messages, working, agent, onOpenFile, onNewestInView, onScroll }: Pick<ChatProps, "messages" | "working" | "agent" | "onOpenFile" | "onNewestInView"> & { onScroll: () => void }) {
   const words = useQuarkMessages().chat;
-  const { list, hold } = useHeldPlace();
+  const { list, hold } = useHeldPlace(onNewestInView);
   const items: BubbleItemType[] = messages.map((m) => {
     const agent = m.from === "agent";
     return {
@@ -518,7 +565,7 @@ const SCROLL = { scroll: "qr-chat__scroll" };
  * text, files and pasted pictures. It fills the height it is given. It fetches and keeps nothing: the app passes the messages in and gets the
  * text and the files back.
  */
-export function Chat({ messages, working = false, agent, onSend, text: held, onTextChange, onEarlier, onOpenFile, onOpenLink, onStop, empty, placeholder, className, style }: ChatProps) {
+export const Chat = forwardRef<ChatHandle, ChatProps>(function Chat({ messages, working = false, agent, onSend, text: held, onTextChange, files: heldFiles, onFilesChange, onEarlier, onNewestInView, onOpenFile, onOpenLink, onStop, empty, placeholder, className, style }, ref) {
   useQuarkStyle("chat", CHAT_CSS);
   const words = useQuarkMessages().chat;
   const [own, setOwn] = useState("");
@@ -527,19 +574,36 @@ export function Chat({ messages, working = false, agent, onSend, text: held, onT
     if (held === undefined) setOwn(next);
     onTextChange?.(next);
   };
-  const [attached, setAttached] = useState<{ key: number; file: File }[]>([]);
+  const [ownFiles, setOwnFiles] = useState<File[]>([]);
+  const attached = heldFiles ?? ownFiles;
+  const latest = useRef(attached); // also right between a change and the drawing of it, and when a send ends
+  useLayoutEffect(() => void (latest.current = attached));
+  const setAttached = (next: File[]) => {
+    latest.current = next;
+    if (heldFiles === undefined) setOwnFiles(next);
+    onFilesChange?.(next);
+  };
+  const touch = useMedia("(pointer: coarse)");
   const [sending, setSending] = useState(false);
   const [over, setOver] = useState(false);
   const picker = useRef<HTMLInputElement>(null);
   const attachButton = useRef<HTMLButtonElement>(null);
   const log = useRef<HTMLDivElement>(null);
   const input = useRef<ComponentRef<typeof Sender>>(null);
-  const nextKey = useRef(0);
   const openFile = useSteady(onOpenFile);
   const openLink = useSteady(onOpenLink);
+  const newestInView = useSteady(onNewestInView);
 
   // The list is drawn from its end: its scrollTop is 0 at the newest message, and below 0 further up.
   const box = () => log.current?.querySelector(".qr-chat__scroll");
+  const show = useSteady((key?: string) => {
+    const at = box();
+    const message = key !== undefined && at?.lastElementChild!.children[messages.findIndex((m) => m.key === key)];
+    if (!at || message === undefined) return;
+    at.scrollTop = message ? at.scrollTop + top(message) - top(at) : 0;
+    at.dispatchEvent(new Event("scroll")); // at once, so that what loads meanwhile does not move it
+  })!;
+  useImperativeHandle(ref, () => ({ show }), [show]);
   const first = messages[0]?.key;
   // Loads asked for, and loads settled. The second is state, so it is counted once the messages that came are drawn:
   // until then the app's handler is still the one that loads the same ones.
@@ -563,23 +627,18 @@ export function Chat({ messages, working = false, agent, onSend, text: held, onT
     if (asks.current.above !== first) void earlier();
   }, [earlier, first, hasEarlier, settled]);
 
-  const attach = (files: Iterable<File>) => {
-    const more = Array.from(files, (file) => ({ key: nextKey.current++, file }));
-    setAttached((now) => [...now, ...more]);
-  };
+  const attach = (files: Iterable<File>) => setAttached([...latest.current, ...files]);
   const nothing = !text.trim() && attached.length === 0;
   const send = async () => {
     if (nothing || sending) return;
     setSending(true);
     try {
-      if ((await onSend(text, attached.map((a) => a.file))) === false) return;
+      if ((await onSend(text, attached)) === false) return;
       setText("");
       // A file added while this was being sent was not in it, so it stays.
-      setAttached((now) => now.filter((a) => !attached.includes(a)));
+      setAttached(latest.current.filter((file) => !attached.includes(file)));
       // Someone reading further up sees what they just sent. An answer that arrives by itself moves nothing.
-      // The list is drawn from its end, so 0 is the newest message.
-      const at = box();
-      if (at) at.scrollTop = 0;
+      show();
     } finally {
       setSending(false);
     }
@@ -614,7 +673,7 @@ export function Chat({ messages, working = false, agent, onSend, text: held, onT
           aria-label={words.messages}
           aria-busy={onStop ? true : undefined}
         >
-          {messages.length === 0 && !working && empty ? <div className="qr-chat__empty">{empty}</div> : <Messages messages={messages} working={working} agent={agent} onOpenFile={openFile} onScroll={earlier} />}
+          {messages.length === 0 && !working && empty ? <div className="qr-chat__empty">{empty}</div> : <Messages messages={messages} working={working} agent={agent} onOpenFile={openFile} onNewestInView={newestInView} onScroll={earlier} />}
         </div>
         <div className={over ? "qr-chat__input qr-chat__input--over" : "qr-chat__input"}>
           <Sender
@@ -627,11 +686,14 @@ export function Chat({ messages, working = false, agent, onSend, text: held, onT
             // finished, with this code. It is not an Enter that sends.
             onKeyDown={(e) => {
               if (e.keyCode === 229) return false;
-              if (e.key === "Escape" && onStop) {
+              // Over words that are half written, Esc seldom means the agent, and an answer stopped by mistake is lost.
+              if (e.key === "Escape" && onStop && nothing) {
                 e.preventDefault();
                 onStop();
               }
             }}
+            // A phone's keyboard has no Shift and Enter, so there Enter starts a new line, and the button sends.
+            submitType={touch ? "shiftEnter" : "enter"}
             readOnly={sending}
             styles={INPUT}
             placeholder={placeholder ?? words.message}
@@ -639,8 +701,8 @@ export function Chat({ messages, working = false, agent, onSend, text: held, onT
             header={
               attached.length > 0 && (
                 <ul className="qr-chat__files qr-chat__attached">
-                  {attached.map(({ key, file }) => (
-                    <li key={key}>
+                  {attached.map((file) => (
+                    <li key={fileKey(file)}>
                       <span className="qr-chat__file">
                         <FileWords name={file.name} bytes={file.size} mark={file.type.startsWith("image/") ? <Thumb file={file} /> : undefined} />
                         <Button
@@ -649,7 +711,7 @@ export function Chat({ messages, working = false, agent, onSend, text: held, onT
                           aria-label={words.remove(file.name)}
                           disabled={sending}
                           onClick={() => {
-                            setAttached((now) => now.filter((a) => a.key !== key));
+                            setAttached(latest.current.filter((f) => f !== file));
                             attachButton.current?.focus(); // this button goes away, and the keyboard's place would go with it
                           }}
                         />
@@ -698,4 +760,4 @@ export function Chat({ messages, working = false, agent, onSend, text: held, onT
       </div>
     </OpenLink.Provider>
   );
-}
+});
