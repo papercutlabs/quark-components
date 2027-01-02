@@ -44,6 +44,21 @@ describe("languages", () => {
     expect(mergeMessages(enMessages)).toBe(enMessages);
   });
 
+  it("keeps the words the same object while they say the same, also where the app writes them in place", () => {
+    const seen: QuarkMessages[] = [];
+    const Reads = () => (seen.push(useQuarkMessages()), null);
+    const App = ({ zone }: { zone: string }) => (
+      <ThemeProvider messages={{ timeZone: zone, tableBar: { presets: { today: "Now" } } }}>
+        <Reads />
+      </ThemeProvider>
+    );
+    const { rerender } = render(<App zone="Asia/Singapore" />);
+    rerender(<App zone="Asia/Singapore" />);
+    expect(new Set(seen).size).toBe(1);
+    rerender(<App zone="Europe/London" />);
+    expect(seen.at(-1)!.timeZone).toBe("Europe/London");
+  });
+
   it("is English with no language, and English outside a ThemeProvider", () => {
     let seen: QuarkMessages | null = null;
     const Probe = () => ((seen = useQuarkMessages()), null);
