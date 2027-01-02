@@ -106,6 +106,11 @@ export type ChatProps = {
   /** The app's own content while there are no messages. */
   empty?: ReactNode;
   placeholder?: string;
+  /**
+   * The greatest width of the messages and the input, in pixels, in the middle of the chat. The list itself is as wide as
+   * the chat, so the wheel and the scroll bar work at its edge. Default 720.
+   */
+  maxWidth?: number;
   className?: string;
   style?: CSSProperties;
 };
@@ -118,10 +123,13 @@ export type ChatHandle = {
   show: (key?: string) => void;
 };
 
+// Where the chat is wider than its messages, both sides keep room for the scroll bar, so that the messages stand exactly
+// over the input.
 const CHAT_CSS = `
-.qr-chat { display: flex; flex-direction: column; gap: var(--q-space-3); box-sizing: border-box; height: 100%; min-height: 0; min-width: 0; font-family: var(--q-font); font-size: var(--q-size-body); line-height: var(--q-control-line-ratio); }
-.qr-chat__list { flex: 1; min-height: 0; }
+.qr-chat { --qr-chat-width: 720px; display: flex; flex-direction: column; gap: var(--q-space-3); box-sizing: border-box; height: 100%; min-height: 0; min-width: 0; font-family: var(--q-font); font-size: var(--q-size-body); line-height: var(--q-control-line-ratio); }
+.qr-chat__list { flex: 1; min-height: 0; container-type: inline-size; }
 .qr-chat__list > * { height: 100%; }
+.qr-chat__scroll > :last-child, .qr-chat__empty { max-width: calc(var(--qr-chat-width) + 2 * var(--q-control-space-xs)); margin-inline: auto; }
 .qr-chat__by { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--q-space-2); color: var(--q-color-ink); }
 .qr-chat__author { font-weight: var(--q-weight-strong); }
 .qr-chat__at { color: var(--q-color-muted); font-size: var(--q-size-caption); }
@@ -144,7 +152,7 @@ button.qr-chat__file:focus-visible { outline: 2px solid var(--q-color-primary); 
 .qr-chat__attached { padding: var(--q-space-3) var(--q-space-3) 0; }
 .qr-chat__attached .qr-chat__file { padding-inline-end: var(--q-space-1); }
 .qr-chat__attached .qr-chat__file:has(.qr-chat__thumb) { padding-inline-start: var(--q-space-2); }
-.qr-chat__input { --qr-chat-input-size: var(--q-size-body); margin-inline: var(--q-control-space-xs); border-radius: calc(var(--q-radius-control) * 2); }
+.qr-chat__input { --qr-chat-input-size: var(--q-size-body); width: calc(100% - 2 * var(--q-control-space-xs)); max-width: var(--qr-chat-width); margin-inline: auto; border-radius: calc(var(--q-radius-control) * 2); }
 .qr-chat__input:has(textarea:focus) { outline: 1px solid var(--q-color-primary); box-shadow: 0 0 0 3px var(--q-control-outline); }
 .qr-chat__input--over { outline: 2px solid var(--q-color-primary); outline-offset: 1px; }
 .qr-chat__pick { display: none; }
@@ -177,6 +185,7 @@ button.qr-chat__file:focus-visible { outline: 2px solid var(--q-color-primary); 
 .qr-chat__wide th { font-weight: var(--q-weight-strong); }
 .qr-chat__md blockquote { padding-inline-start: var(--q-space-6); color: var(--q-color-muted); }
 .qr-chat__md hr { border: 0; border-top: 1px solid var(--q-color-line); }
+@container (min-width: 760px) { .qr-chat__scroll { scrollbar-gutter: stable both-edges; } }
 @media (max-width: 599px) { .qr-chat__file { min-height: var(--q-layout-tap-target); } .qr-chat__input { --qr-chat-input-size: max(16px, var(--q-size-body)); } }
 `;
 
@@ -565,7 +574,7 @@ const SCROLL = { scroll: "qr-chat__scroll" };
  * text, files and pasted pictures. It fills the height it is given. It fetches and keeps nothing: the app passes the messages in and gets the
  * text and the files back.
  */
-export const Chat = forwardRef<ChatHandle, ChatProps>(function Chat({ messages, working = false, agent, onSend, text: held, onTextChange, files: heldFiles, onFilesChange, onEarlier, onNewestInView, onOpenFile, onOpenLink, onStop, empty, placeholder, className, style }, ref) {
+export const Chat = forwardRef<ChatHandle, ChatProps>(function Chat({ messages, working = false, agent, onSend, text: held, onTextChange, files: heldFiles, onFilesChange, onEarlier, onNewestInView, onOpenFile, onOpenLink, onStop, empty, placeholder, maxWidth, className, style }, ref) {
   useQuarkStyle("chat", CHAT_CSS);
   const words = useQuarkMessages().chat;
   const [own, setOwn] = useState("");
@@ -661,7 +670,7 @@ export const Chat = forwardRef<ChatHandle, ChatProps>(function Chat({ messages, 
 
   return (
     <OpenLink.Provider value={openLink}>
-      <div className={["qr-chat", className].filter(Boolean).join(" ")} style={style} {...drop}>
+      <div className={["qr-chat", className].filter(Boolean).join(" ")} style={maxWidth === undefined ? style : ({ "--qr-chat-width": `${maxWidth}px`, ...style } as CSSProperties)} {...drop}>
         <div
           ref={log}
           className="qr-chat__list"
