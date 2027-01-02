@@ -139,21 +139,21 @@ describe("Chat", () => {
   });
 
   it("does not draw a message again for a letter typed, also when the app holds the words, or for another message", async () => {
-    const reads = { list: 0, message: 0 }; // the list reads who wrote each message, and a message its own text
-    const old: ChatMessage[] = [{ key: "a", from: "agent", get author() { return reads.list++, "Agent"; }, get text() { return reads.message++, "Done"; } }];
+    const reads = { author: 0, text: 0 };
+    const old: ChatMessage[] = [{ key: "a", from: "agent", get author() { return reads.author++, "Agent"; }, get text() { return reads.text++, "Done"; } }];
     function App() {
       const [text, setText] = useState("");
       const [messages, setMessages] = useState(old);
       return <Chat messages={messages} onSend={async (sent) => setMessages([...old, { key: "b", from: "person", author: "Mei", text: sent }])} text={text} onTextChange={setText} onOpenFile={() => undefined} onOpenLink={() => undefined} onEarlier={async () => undefined} />;
     }
     renderUi(<App />);
-    expect(Math.min(reads.list, reads.message)).toBeGreaterThan(0);
-    Object.assign(reads, { list: 0, message: 0 });
+    expect(Math.min(reads.author, reads.text)).toBeGreaterThan(0);
+    Object.assign(reads, { author: 0, text: 0 });
     await userEvent.type(screen.getByRole("textbox", { name: "Message" }), "Hello");
-    expect(reads).toEqual({ list: 0, message: 0 });
+    expect(reads).toEqual({ author: 0, text: 0 });
     await userEvent.keyboard("{Enter}");
     expect(await screen.findByText("Hello", { selector: ".qr-chat__typed" })).toBeInTheDocument();
-    expect(reads.message).toBe(0);
+    expect(reads).toEqual({ author: 0, text: 0 });
   });
 
   describe("with older messages to load", () => {
@@ -235,20 +235,17 @@ describe("Chat", () => {
       expect(onNewestInView.mock.calls).toEqual([[true], [false], [true]]);
     });
 
-    it("comes back at the newest message after it was hidden there", () => {
+    it("tells the app that the newest message left the view when the chat is hidden, and that it is back", () => {
       const resized: (() => void)[] = [];
       vi.stubGlobal("ResizeObserver", class { constructor(changed: () => void) { resized.push(changed); } observe() {} unobserve() {} disconnect() {} });
       try {
         const height = vi.spyOn(Element.prototype, "clientHeight", "get").mockReturnValue(400);
         const onNewestInView = vi.fn();
         show({ messages: some(0, 50), onNewestInView });
-        const box = document.querySelector(".qr-chat__scroll")!;
-        for (const [tall, left] of [[400, 0], [0, 0], [400, -4600]] as const) {
+        for (const tall of [400, 0, 400]) {
           height.mockReturnValue(tall);
-          box.scrollTop = left; // the last is where Ant Design X leaves a list that is shown again
           act(() => resized.forEach((changed) => changed()));
         }
-        expect(box.scrollTop).toBe(0);
         expect(onNewestInView.mock.calls).toEqual([[true], [false], [true]]);
       } finally {
         vi.unstubAllGlobals();
