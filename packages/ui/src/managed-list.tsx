@@ -31,12 +31,12 @@ export type ManagedListProps<Kind extends string> = {
  * Ignored when formatTime is given.
  */
   locale?: string;
-  /** Formats a change's time. Default: day, short month, hours and minutes, in the locale and the browser's zone. */
+  /** Formats a change's time. Default: day, short month, hours and minutes, in the locale and in messages.timeZone, else the browser's zone. */
   formatTime?: (iso: string) => string;
 };
 
-const timeIn = (locale?: string) => (iso: string) =>
-  new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
+const timeIn = (locale?: string, timeZone?: string) => (iso: string) =>
+  new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone }).format(new Date(iso));
 
 /** What a change did, such as "Renamed from North yard to North depot". Who and when are their own values beside it. */
 function describe(change: ManagedChange, words: QuarkMessages["managedList"]): string {
@@ -82,7 +82,7 @@ export function ManagedList<Kind extends string>({ kinds, entries, access, sourc
   const words = messages.managedList;
   // English keeps the browser's own locale (en-GB or en-US as the reader has it); another language formats in its own.
   const timeLocale = locale ?? (messages.intl === "en" ? undefined : messages.intl);
-  const timeOf = useMemo(() => formatTime ?? timeIn(timeLocale), [formatTime, timeLocale]);
+  const timeOf = useMemo(() => formatTime ?? timeIn(timeLocale, messages.timeZone), [formatTime, timeLocale, messages.timeZone]);
   const { message } = App.useApp();
   const [kindKey, setKindKey] = useState<Kind>(initialKind ?? kinds[0]!.key);
   const [showRetired, setShowRetired] = useState(false);

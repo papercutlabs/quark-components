@@ -10,7 +10,9 @@ The main entry exports phone inputs and validation, CodeInput, ThemeProvider, Br
 
 A person's pictures stand small above their words. Give each file's `width` and `height` in pixels, so that its place has its shape before it arrives.
 
-A long conversation loads in pieces: give `onEarlier` while there are older messages. `Chat` calls it when less than a screen is left above and not again until its promise settles, and what is being read stays where it is when they come in. Put them in by an ordinary state update before the promise settles, and load the first messages yourself. To keep a draft, hold the words in the input with `text` and `onTextChange`, by conversation: a send that ends after the person has moved on still empties its own. Keep `messages` the same array while somebody types, or the whole list is drawn for each letter, and give each conversation a `Chat` with a `key` of its own.
+`onNewestInView` says whether the newest message is in view. `show(key)` on the `ref` brings a message to the top of the view, and `show()` goes to the newest. Times follow the device unless `ThemeProvider` has `messages={{ timeZone: "Asia/Singapore" }}`, and `intl: "en-GB"` there gives 24 hours.
+
+A long conversation loads in pieces: give `onEarlier` while there are older messages. `Chat` calls it when less than a screen is left above and not again until its promise settles, and what is being read stays where it is when they come in. Put them in by an ordinary state update before the promise settles, and load the first messages yourself. To keep a draft, hold the words in the input with `text` and `onTextChange` and its files with `files` and `onFilesChange`, by conversation: a send that ends after the person has moved on still empties its own. Keep `messages` the same array while somebody types, or the whole list is drawn for each letter, and give each conversation a `Chat` with a `key` of its own.
 
 Subpaths are `./chat`, `./phone`, `./tokens`, `./messages`, `./zh`, `./neutral.css`, `./pcl.css`, `./quark.css`, `./quark-image.js`, `./tokens/neutral.json`, `./tokens/pcl.json` and `./package.json`.
 
