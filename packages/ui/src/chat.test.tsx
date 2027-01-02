@@ -1,8 +1,8 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
-import { useState } from "react";
+import { createRef, useState } from "react";
 import { vi } from "vitest";
-import { Chat, type ChatMessage, type ChatProps } from "./chat.js";
+import { Chat, type ChatHandle, type ChatMessage, type ChatProps } from "./chat.js";
 import { ThemeProvider } from "./theme-provider.js";
 import { renderUi } from "./test-utils.js";
 
@@ -94,6 +94,26 @@ describe("Chat", () => {
     await act(async () => sent());
     expect(screen.queryByText("slip.pdf")).toBeNull();
     expect(screen.getByText("later.csv")).toBeInTheDocument();
+  });
+
+  it("holds the application's own content: it can be sent without words, and Esc leaves the agent alone while it is there", async () => {
+    const [onSend, onStop] = [vi.fn(async () => undefined), vi.fn()];
+    const chat = createRef<ChatHandle>();
+    function App() {
+      const [quotes, setQuotes] = useState(["Both are waiting"]);
+      const remove = () => (setQuotes([]), chat.current!.focus());
+      return <Chat ref={chat} messages={[{ ...answer("What of these?"), from: "person", work: "Two jobs are open" }]} onSend={onSend} onStop={onStop} attached={quotes.map((q) => <button key={q} onClick={remove}>{q}</button>)} />;
+    }
+    renderUi(<App />);
+    expect(screen.getByRole("log")).toHaveTextContent(/Two jobs are openWhat of these\?/);
+    await userEvent.type(screen.getByRole("textbox", { name: "Message" }), "{Escape}{Enter}");
+    expect(onStop).not.toHaveBeenCalled();
+    expect(onSend).toHaveBeenCalledExactlyOnceWith("", []);
+    await userEvent.click(screen.getByRole("button", { name: "Both are waiting" }));
+    expect(screen.getByRole("textbox", { name: "Message" })).toHaveFocus();
+    expect(screen.getByRole("button", { name: "Send" })).toBeDisabled();
+    await userEvent.keyboard("{Escape}");
+    expect(onStop).toHaveBeenCalledOnce();
   });
 
   it("starts a new line on Enter where a finger is the pointer, and the button sends", async () => {

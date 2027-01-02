@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { CloseOutlined } from "@ant-design/icons";
 import { Button, Flex } from "antd";
 import { useLayoutEffect, useRef, useState } from "react";
 import { Chat, type ChatHandle, type ChatMessage, type ChatProps } from "./chat.js";
@@ -44,7 +45,7 @@ const meta: Meta<typeof Chat> = {
     docs: {
       description: {
         component:
-          "A person's conversation with an agent: their messages as bubbles, its answers as plain text, and an input that takes text, attached and dropped files, and pasted pictures. The words have the input's whole width, and the buttons stand in a row under them. A person's files stand above their words, a picture small, in its own shape when the app gives its `width` and `height`. Import it from `@pcl/quark-ui/chat`, and install `@ant-design/x`, `react-markdown` and `remark-gfm` beside it; no other part of Quark needs them. An agent's text is markdown, a person's shows as typed. It fills the place it is given, with the messages and the input at most `maxWidth` wide in its middle, and it fetches and keeps nothing: the app passes `messages` in, and gets the text and the files in `onSend`. Both stay in the input until `onSend` resolves, and stay after it when it resolves to `false`; the app then says why. Enter sends, and Shift and Enter start a new line; where a finger is the pointer, Enter starts a new line and the button sends. `![caption](key)` in an answer shows the picture among that message's own files that has that key, there. No other picture address is ever loaded: it shows as a link. An answer still being written is a message with its text so far. The app's own content goes above an answer in that message's `work`, under any message in its `controls`, and in `empty` before the first message. Give `onStop` while the agent can be stopped. `onNewestInView` says whether the newest message is in view, and `show` on the `ref` goes to a message or to the newest. Give `onEarlier` while there are older messages: it is called when less than a screen is left above, and what is being read stays where it is when they come in. To keep a draft, hold the words with `text` and `onTextChange` and the files with `files` and `onFilesChange`, and keep `messages` the same array while they change. Each conversation is a `Chat` with a `key` of its own, or a file attached in one shows in the next.",
+          "A person's conversation with an agent: their messages as bubbles, its answers as plain text, and an input that takes text, attached and dropped files, and pasted pictures. The words have the input's whole width, and the buttons stand in a row under them. A person's files stand above their words, a picture small, in its own shape when the app gives its `width` and `height`. Import it from `@pcl/quark-ui/chat`, and install `@ant-design/x`, `react-markdown` and `remark-gfm` beside it; no other part of Quark needs them. An agent's text is markdown, a person's shows as typed. It fills the place it is given, with the messages and the input at most `maxWidth` wide in its middle, and it fetches and keeps nothing: the app passes `messages` in, and gets the text and the files in `onSend`. Both stay in the input until `onSend` resolves, and stay after it when it resolves to `false`; the app then says why. Enter sends, and Shift and Enter start a new line; where a finger is the pointer, Enter starts a new line and the button sends. `![caption](key)` in an answer shows the picture among that message's own files that has that key, there. No other picture address is ever loaded: it shows as a link. An answer still being written is a message with its text so far. The app's own content goes above a message's text in its `work`, under it in its `controls`, in `empty` before the first message, and in `attached` in the input, such as words quoted from an answer. Give `onStop` while the agent can be stopped. `onNewestInView` says whether the newest message is in view, and `show` on the `ref` goes to a message or to the newest. Give `onEarlier` while there are older messages: it is called when less than a screen is left above, and what is being read stays where it is when they come in. To keep a draft, hold the words with `text` and `onTextChange` and the files with `files` and `onFilesChange`, and keep `messages` the same array while they change. Each conversation is a `Chat` with a `key` of its own, or a file attached in one shows in the next.",
       },
     },
   },
@@ -262,6 +263,44 @@ function UnreadConversation() {
 }
 
 export const Unread: Story = { name: "Opened where the new messages begin", render: () => <UnreadConversation /> };
+
+/** The app's side: words quoted from an answer stand in the input, go out with the message and show above its words. */
+function QuotedConversation() {
+  const chat = useRef<ChatHandle>(null);
+  const [messages, setMessages] = useState(() => MESSAGES.slice(0, 2));
+  const [quote, setQuote] = useState<string | undefined>("Both are waiting for a driver.");
+  return (
+    <Flex vertical style={{ boxSizing: "border-box", height: "100vh", padding: 16 }}>
+      <Chat
+        ref={chat}
+        messages={messages}
+        onStop={() => undefined}
+        attached={
+          quote && (
+            <Flex align="center" justify="space-between" gap={8}>
+              <q>{quote}</q>
+              <Button
+                type="text"
+                icon={<CloseOutlined />}
+                aria-label="Remove the quote"
+                onClick={() => {
+                  setQuote(undefined);
+                  chat.current?.focus();
+                }}
+              />
+            </Flex>
+          )
+        }
+        onSend={async (text) => {
+          setMessages((now) => [...now, { key: `q${now.length}`, from: "person", author: "Mei Tan", at: Date.now(), work: quote && <q>{quote}</q>, text }]);
+          setQuote(undefined);
+        }}
+      />
+    </Flex>
+  );
+}
+
+export const Quoted: Story = { name: "Words quoted from an answer, in the input", render: () => <QuotedConversation /> };
 
 export const Chinese: Story = {
   name: "In Chinese",

@@ -3,7 +3,7 @@
 import { CloseOutlined, FileOutlined, PaperClipOutlined } from "@ant-design/icons";
 import { Bubble, Sender, type BubbleItemType } from "@ant-design/x";
 import { Button, Skeleton, Tooltip } from "antd";
-import { createContext, forwardRef, memo, useCallback, useContext, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type ComponentRef, type CSSProperties, type DragEvent, type ReactNode } from "react";
+import { Children, createContext, forwardRef, memo, useCallback, useContext, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type ComponentRef, type CSSProperties, type DragEvent, type ReactNode } from "react";
 import Markdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { Image, ImageGroup } from "./image.js";
@@ -46,7 +46,7 @@ export type ChatMessage = {
    */
   text: string;
   files?: ChatFile[];
-  /** The app's own content above an agent's text, such as the steps it is taking. */
+  /** The app's own content above a message's text, such as the steps an agent is taking, or words a person quoted. */
   work?: ReactNode;
   /** The app's own controls or words under a message. Quark draws none itself. */
   controls?: ReactNode;
@@ -86,6 +86,12 @@ export type ChatProps = {
    */
   onFilesChange?: (files: File[]) => void;
   /**
+   * The app's own content in the input, right above the words, such as words quoted from an answer. Given only while there
+   * is any: the input is then not empty, so it can be sent without words, and Esc leaves the agent alone. The app sends it
+   * with the message in `onSend`, and takes it out.
+   */
+  attached?: ReactNode;
+  /**
    * Loads older messages and puts them at the start of `messages`, by an ordinary state update before it settles. Given
    * only while there are any. Called when there are messages and less than a screen is left above, and not again until this
    * settles. What is being read stays where it is when they come in. After a load that brought nothing, scrolling up asks
@@ -121,6 +127,8 @@ export type ChatHandle = {
    * conversation opens, it opens there.
    */
   show: (key?: string) => void;
+  /** Puts the cursor in the input, such as after the app's own control there has gone. */
+  focus: () => void;
 };
 
 // Where the chat is wider than its messages, both sides keep room for the scroll bar, so that the messages stand exactly
@@ -149,7 +157,7 @@ button.qr-chat__file:focus-visible { outline: 2px solid var(--q-color-primary); 
 .qr-chat__note { color: var(--q-color-muted); }
 .qr-chat__note--picture { max-width: 216px; overflow-wrap: anywhere; }
 .qr-chat__thumb { flex: none; width: var(--q-control-height); height: var(--q-control-height); border-radius: var(--q-control-radius-small); object-fit: cover; }
-.qr-chat__attached { padding: var(--q-space-3) var(--q-space-3) 0; }
+.qr-chat__attached, .qr-chat__own { padding: var(--q-space-3) var(--q-space-3) 0; }
 .qr-chat__attached .qr-chat__file { padding-inline-end: var(--q-space-1); }
 .qr-chat__attached .qr-chat__file:has(.qr-chat__thumb) { padding-inline-start: var(--q-space-2); }
 .qr-chat__input { --qr-chat-input-size: var(--q-size-body); width: calc(100% - 2 * var(--q-control-space-xs)); max-width: var(--qr-chat-width); margin-inline: auto; border-radius: calc(var(--q-radius-control) * 2); }
@@ -461,7 +469,8 @@ const Body = memo(function Body({ message: m, onOpenFile }: { message: ChatMessa
   const files = rest.length > 0 && <Files files={rest} person={!agent} onOpen={onOpenFile} />;
   const body = (
     <div className="qr-chat__body">
-      {agent ? m.work : files}
+      {!agent && files}
+      {m.work}
       {m.text && (agent ? <Answer text={m.text} files={m.files} onOpen={onOpenFile} /> : <div className="qr-chat__typed">{m.text}</div>)}
       {agent && files}
     </div>
@@ -574,13 +583,13 @@ const SCROLL = { scroll: "qr-chat__scroll" };
  * text, files and pasted pictures. It fills the height it is given. It fetches and keeps nothing: the app passes the messages in and gets the
  * text and the files back.
  */
-export const Chat = forwardRef<ChatHandle, ChatProps>(function Chat({ messages, working = false, agent, onSend, text: held, onTextChange, files: heldFiles, onFilesChange, onEarlier, onNewestInView, onOpenFile, onOpenLink, onStop, empty, placeholder, maxWidth, className, style }, ref) {
+export const Chat = forwardRef<ChatHandle, ChatProps>(function Chat({ messages, working = false, agent, onSend, text: held, onTextChange, files: heldFiles, onFilesChange, attached: own, onEarlier, onNewestInView, onOpenFile, onOpenLink, onStop, empty, placeholder, maxWidth, className, style }, ref) {
   useQuarkStyle("chat", CHAT_CSS);
   const words = useQuarkMessages().chat;
-  const [own, setOwn] = useState("");
-  const text = held ?? own;
+  const [typed, setTyped] = useState("");
+  const text = held ?? typed;
   const setText = (next: string) => {
-    if (held === undefined) setOwn(next);
+    if (held === undefined) setTyped(next);
     onTextChange?.(next);
   };
   const [ownFiles, setOwnFiles] = useState<File[]>([]);
@@ -612,7 +621,7 @@ export const Chat = forwardRef<ChatHandle, ChatProps>(function Chat({ messages, 
     at.scrollTop = message ? at.scrollTop + top(message) - top(at) : 0;
     at.dispatchEvent(new Event("scroll")); // at once, so that what loads meanwhile does not move it
   })!;
-  useImperativeHandle(ref, () => ({ show }), [show]);
+  useImperativeHandle(ref, () => ({ show, focus: () => input.current?.focus() }), [show]);
   const first = messages[0]?.key;
   // Loads asked for, and loads settled. The second is state, so it is counted once the messages that came are drawn:
   // until then the app's handler is still the one that loads the same ones.
@@ -637,7 +646,8 @@ export const Chat = forwardRef<ChatHandle, ChatProps>(function Chat({ messages, 
   }, [earlier, first, hasEarlier, settled]);
 
   const attach = (files: Iterable<File>) => setAttached([...latest.current, ...files]);
-  const nothing = !text.trim() && attached.length === 0;
+  const holdsOwn = Children.toArray(own).length > 0; // not null, false or an empty list
+  const nothing = !text.trim() && attached.length === 0 && !holdsOwn;
   const send = async () => {
     if (nothing || sending) return;
     setSending(true);
@@ -708,27 +718,30 @@ export const Chat = forwardRef<ChatHandle, ChatProps>(function Chat({ messages, 
             placeholder={placeholder ?? words.message}
             aria-label={placeholder ?? words.message}
             header={
-              attached.length > 0 && (
-                <ul className="qr-chat__files qr-chat__attached">
-                  {attached.map((file) => (
-                    <li key={fileKey(file)}>
-                      <span className="qr-chat__file">
-                        <FileWords name={file.name} bytes={file.size} mark={file.type.startsWith("image/") ? <Thumb file={file} /> : undefined} />
-                        <Button
-                          type="text"
-                          icon={<CloseOutlined />}
-                          aria-label={words.remove(file.name)}
-                          disabled={sending}
-                          onClick={() => {
-                            setAttached(latest.current.filter((f) => f !== file));
-                            attachButton.current?.focus(); // this button goes away, and the keyboard's place would go with it
-                          }}
-                        />
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              )
+              <>
+                {attached.length > 0 && (
+                  <ul className="qr-chat__files qr-chat__attached">
+                    {attached.map((file) => (
+                      <li key={fileKey(file)}>
+                        <span className="qr-chat__file">
+                          <FileWords name={file.name} bytes={file.size} mark={file.type.startsWith("image/") ? <Thumb file={file} /> : undefined} />
+                          <Button
+                            type="text"
+                            icon={<CloseOutlined />}
+                            aria-label={words.remove(file.name)}
+                            disabled={sending}
+                            onClick={() => {
+                              setAttached(latest.current.filter((f) => f !== file));
+                              attachButton.current?.focus(); // this button goes away, and the keyboard's place would go with it
+                            }}
+                          />
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {holdsOwn && <div className="qr-chat__own">{own}</div>}
+              </>
             }
             suffix={false}
             // Under the words, which have the whole width this way. A press here leaves the focus in the input, so a phone's
